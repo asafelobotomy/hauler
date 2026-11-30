@@ -1,3 +1,4 @@
+// uq-pagetest 1.0.0
 // The stub org.uq.settings module loads and each component has the documented API. A page's
 // repo can drop this file; it tests the stub, not the page.
 import QtQuick

@@ -1,93 +1,120 @@
-// A reader for the TOML subset page.toml uses: key = value lines, [table] and [[array of tables]]
-// headers, strings (basic and literal), integers, booleans, arrays and inline tables. It exists
-// so the tests need no dependency; it throws on anything else rather than guess.
+// uq-pagetest 1.0.0
+// A reader for the small TOML subset page.toml uses: comments, `key = value`, `[table]` and `[[array of tables]]`, strings
+// with escapes, arrays (also over several lines) and inline tables. Anything else throws, so the page can't quietly grow
+// past what this reads. (Node has no TOML parser.)
+
+function parseValue(src, at) {
+  const skip = () => {
+    while (at < src.length && /[ \t\r\n]/.test(src[at])) at++;
+  };
+  const value = () => {
+    skip();
+    const c = src[at];
+    if (c === '"') {
+      let out = "";
+      at++;
+      while (src[at] !== '"') {
+        if (at >= src.length) throw new Error("unterminated string");
+        if (src[at] === "\\") {
+          const e = src[at + 1];
+          const map = { n: "\n", t: "\t", '"': '"', "\\": "\\" };
+          if (!(e in map)) throw new Error(`unsupported escape \\${e}`);
+          out += map[e];
+          at += 2;
+        } else out += src[at++];
+      }
+      at++;
+      return out;
+    }
+    if (c === "'") {
+      // A literal string: no escapes, ends at the next quote.
+      const end = src.indexOf("'", at + 1);
+      if (end < 0) throw new Error("unterminated literal string");
+      const out = src.slice(at + 1, end);
+      at = end + 1;
+      return out;
+    }
+    if (c === "[") {
+      at++;
+      const list = [];
+      for (;;) {
+        skip();
+        if (src[at] === "#") {
+          while (at < src.length && src[at] !== "\n") at++;
+          continue;
+        }
+        if (src[at] === "]") {
+          at++;
+          return list;
+        }
+        list.push(value());
+        skip();
+        if (src[at] === ",") at++;
+      }
+    }
+    if (c === "{") {
+      at++;
+      const table = {};
+      for (;;) {
+        skip();
+        if (src[at] === "}") {
+          at++;
+          return table;
+        }
+        const m = /^[A-Za-z0-9_-]+/.exec(src.slice(at));
+        if (!m) throw new Error(`bad key at ${src.slice(at, at + 20)}`);
+        at += m[0].length;
+        skip();
+        if (src[at++] !== "=") throw new Error("expected =");
+        table[m[0]] = value();
+        skip();
+        if (src[at] === ",") at++;
+      }
+    }
+    const m = /^(true|false|-?\d+)/.exec(src.slice(at));
+    if (!m) throw new Error(`unsupported value at ${src.slice(at, at + 20)}`);
+    at += m[0].length;
+    return m[0] === "true" ? true : m[0] === "false" ? false : Number(m[0]);
+  };
+  const v = value();
+  return [v, at];
+}
+
 export function parseToml(text) {
   const root = {};
   let table = root;
-  const lines = text.split("\n");
-  for (let n = 0; n < lines.length; n++) {
-    const line = stripComment(lines[n]).trim();
-    if (line === "") continue;
-    let m = /^\[\[([A-Za-z0-9_.-]+)\]\]$/.exec(line);
+  let at = 0;
+  const lineEnd = () => {
+    const i = text.indexOf("\n", at);
+    return i < 0 ? text.length : i;
+  };
+  while (at < text.length) {
+    const end = lineEnd();
+    const line = text.slice(at, end).trim();
+    if (line === "" || line.startsWith("#")) {
+      at = end + 1;
+      continue;
+    }
+    let m = /^\[\[([A-Za-z0-9_.-]+)\]\]\s*(#.*)?$/.exec(line);
     if (m) {
       (root[m[1]] ??= []).push((table = {}));
+      at = end + 1;
       continue;
     }
-    m = /^\[([A-Za-z0-9_.-]+)\]$/.exec(line);
+    m = /^\[([A-Za-z0-9_.-]+)\]\s*(#.*)?$/.exec(line);
     if (m) {
       table = root[m[1]] = {};
+      at = end + 1;
       continue;
     }
-    m = /^([A-Za-z0-9_-]+)\s*=\s*(.*)$/.exec(line);
-    if (!m) throw new Error(`page.toml:${n + 1}: cannot read: ${line}`);
-    const [value, rest] = readValue(m[2], n + 1);
-    if (rest.trim() !== "") throw new Error(`page.toml:${n + 1}: trailing text: ${rest}`);
+    m = /^([A-Za-z0-9_-]+)\s*=\s*/.exec(text.slice(at, end));
+    if (!m) throw new Error(`cannot read: ${line}`);
+    const [value, next] = parseValue(text, at + m[0].length);
     table[m[1]] = value;
+    // the rest of the line may only be a comment
+    const rest = text.slice(next, text.indexOf("\n", next) < 0 ? text.length : text.indexOf("\n", next)).trim();
+    if (rest !== "" && !rest.startsWith("#")) throw new Error(`unexpected after value: ${rest}`);
+    at = text.indexOf("\n", next) < 0 ? text.length : text.indexOf("\n", next) + 1;
   }
   return root;
-}
-
-// Drops a `#` comment, ignoring `#` inside strings.
-function stripComment(line) {
-  let quote = null;
-  for (let i = 0; i < line.length; i++) {
-    const c = line[i];
-    if (quote) {
-      if (quote === '"' && c === "\\") i++;
-      else if (c === quote) quote = null;
-    } else if (c === '"' || c === "'") quote = c;
-    else if (c === "#") return line.slice(0, i);
-  }
-  return line;
-}
-
-function readValue(s, n) {
-  s = s.trimStart();
-  const c = s[0];
-  if (c === '"') {
-    let i = 1;
-    let out = "";
-    for (; i < s.length && s[i] !== '"'; i++) {
-      if (s[i] === "\\") {
-        const e = s[++i];
-        const map = { n: "\n", t: "\t", '"': '"', "\\": "\\" };
-        if (!(e in map)) throw new Error(`page.toml:${n}: unsupported escape \\${e}`);
-        out += map[e];
-      } else out += s[i];
-    }
-    return [out, s.slice(i + 1)];
-  }
-  if (c === "'") {
-    const end = s.indexOf("'", 1);
-    if (end < 0) throw new Error(`page.toml:${n}: unterminated string`);
-    return [s.slice(1, end), s.slice(end + 1)];
-  }
-  if (c === "[" || c === "{") {
-    const close = c === "[" ? "]" : "}";
-    const items = c === "[" ? [] : {};
-    s = s.slice(1);
-    for (;;) {
-      s = s.trimStart();
-      if (s[0] === close) return [items, s.slice(1)];
-      if (c === "[") {
-        const [v, rest] = readValue(s, n);
-        items.push(v);
-        s = rest;
-      } else {
-        const m = /^([A-Za-z0-9_-]+)\s*=\s*/.exec(s);
-        if (!m) throw new Error(`page.toml:${n}: bad inline table near ${s}`);
-        const [v, rest] = readValue(s.slice(m[0].length), n);
-        items[m[1]] = v;
-        s = rest;
-      }
-      s = s.trimStart();
-      if (s[0] === ",") s = s.slice(1);
-      else if (s[0] !== close) throw new Error(`page.toml:${n}: expected , or ${close}`);
-    }
-  }
-  let m = /^(true|false)\b/.exec(s);
-  if (m) return [m[1] === "true", s.slice(m[0].length)];
-  m = /^-?[0-9_]+/.exec(s);
-  if (m) return [Number(m[0].replace(/_/g, "")), s.slice(m[0].length)];
-  throw new Error(`page.toml:${n}: cannot read value: ${s}`);
 }
