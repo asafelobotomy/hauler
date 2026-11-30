@@ -28,9 +28,16 @@ async fn a_first_probe_sent_to_a_busy_page_is_refused_not_saved() {
         .unwrap();
     let dir = tempdir("busy-first");
     let first = prepare(client().unwrap(), &server.url(), &dir, Options { connections: 1, ..opts() }).await.unwrap();
+    // The probe's one-byte answer holds the only slot for a moment after
+    // `prepare` returns. Wait for it to go, so the slot seen taken below is
+    // the download itself and not the probe on its way out.
+    let stats = &server.stats;
+    while stats.streaming.load(Ordering::SeqCst) != 0 {
+        tokio::time::sleep(Duration::from_millis(1)).await;
+    }
     let cancel = CancellationToken::new();
     let running = tokio::spawn(first.run(cancel.clone()));
-    while server.stats.streaming.load(Ordering::SeqCst) == 0 {
+    while stats.requests.load(Ordering::SeqCst) < 2 || stats.streaming.load(Ordering::SeqCst) == 0 {
         tokio::time::sleep(Duration::from_millis(10)).await;
     }
 
