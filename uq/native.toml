@@ -13,3 +13,7 @@ files = ["crates/hauler-desktop/cpp/uqkdetheme.h", "crates/hauler-desktop/cpp/uq
 [uq-loc]
 version = "1.0.0"
 files = ["scripts/check-loc.sh"]
+
+[uq-pagetest]
+version = "1.0.0"
+dir = "tests/uq"
