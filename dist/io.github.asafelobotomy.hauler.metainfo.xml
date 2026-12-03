@@ -29,6 +29,11 @@
   <project_license>GPL-3.0-or-later</project_license>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.2.6" date="2026-12-03">
+      <description>
+        <p>Downloads use the ring TLS backend, so building hauler no longer needs cmake. Smaller, faster release builds. The AppImage and static builds are gone: hauler installs from the AUR.</p>
+      </description>
+    </release>
     <release version="0.2.5" date="2026-11-22">
       <description>
         <p>Follows the uQ theme through uQ's shared theme code; no visible change.</p>
