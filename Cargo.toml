@@ -7,3 +7,9 @@ version = "0.2.5"
 edition = "2024"
 rust-version = "1.89"
 repository = "https://github.com/asafelobotomy/hauler"
+
+# Smaller, faster binaries (the same profile across uQ and its apps).
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true

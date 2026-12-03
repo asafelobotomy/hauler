@@ -20,7 +20,7 @@ pub fn spawn_daemon() {
     command.stdin(std::process::Stdio::null());
     // If this app dies without stopping it (a crash, a kill), the kernel
     // sends the daemon SIGTERM so it saves progress and exits instead of
-    // running on orphaned, possibly from an unmounted AppImage.
+    // running on orphaned.
     // SAFETY: only async-signal-safe calls between fork and exec.
     unsafe {
         use std::os::unix::process::CommandExt;
@@ -56,7 +56,7 @@ pub fn spawn_daemon() {
 static SPAWNED: std::sync::Mutex<Option<(u32, std::thread::JoinHandle<()>)>> = std::sync::Mutex::new(None);
 
 /// Stop the daemon this app started, letting it save its downloads' progress.
-/// Run from an AppImage, its binary disappears when the app exits, so it must
+/// A daemon this app started belongs to it, so it must
 /// not outlive us. A daemon from systemd or started elsewhere is left alone.
 pub fn stop_spawned_daemon() {
     let Some((pid, reaper)) = SPAWNED.lock().unwrap().take() else { return };

@@ -89,6 +89,9 @@ impl Default for Options {
 /// enabled: it would multiplex every segment onto one TCP connection and lose
 /// the point of parallel connections.
 pub fn client() -> Result<Client> {
+    // ring is rustls's crypto here (as in uQ), not aws-lc-rs: no C/CMake build. Installing it
+    // twice is harmless, so every call tries and the first one wins.
+    let _ = rustls::crypto::ring::default_provider().install_default();
     Ok(Client::builder()
         .user_agent(concat!("hauler/", env!("CARGO_PKG_VERSION")))
         .connect_timeout(Duration::from_secs(15))
