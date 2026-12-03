@@ -23,13 +23,12 @@ Fast, resumable multi-connection downloader for Linux: engine library, `hauler` 
 - `crates/hauler-cli`: `hauler`. `crates/hauler-desktop`: Kirigami UI via cxx-qt (`qml/`, `cpp/`, `src/`, `build.rs`).
 - `crates/hauler-testserver`: throttled HTTP server with Range/ETag for tests and benchmarks.
 - `uq/`: uQ desktop integration (bar widget, launcher provider, Downloads page in Settings, D-Bus service file), installed by the PKGBUILD; check it with `uqctl integrations check uq/` from uQ.
-- `dist/`: arch PKGBUILD, systemd units, desktop file. `scripts/`: build-appimage, build-static, install-user, bench, check-loc.
+- `dist/`: arch PKGBUILD, systemd units, desktop file. `scripts/`: install-user, bench, check-loc.
 
 ## Conventions
 - Rust edition 2024, MSRV 1.88; dual MIT/Apache-2.0. Work on `main`; CI runs on push to main and PRs.
-- Releases: push a tag `vX.Y.Z`. The Packages workflow fails unless the tag equals the `hauler-cli` crate version, then builds AppImage (Debian 13), Arch package and static musl tarball and publishes a GitHub release with `SHA256SUMS`. Workspace version is in `Cargo.toml`.
+- Releases: push a tag `vX.Y.Z`. The Packages workflow fails unless the tag equals the `hauler-cli` crate version, then builds the Arch package and publishes a GitHub release with `SHA256SUMS`. Workspace version is in `Cargo.toml`.
 - Removing a download must only delete files that download created (`.part`, `.hauler`, the finished file); tests cover this.
 
 ## Gotchas
 - CI tests run in an `archlinux` container because of Qt 6/Kirigami.
-- The static build needs `musl-tools`, cmake and `rustup target add x86_64-unknown-linux-musl`; AppImage build needs linuxdeploy in `target/appimage-tools/`.
