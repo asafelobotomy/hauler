@@ -7,9 +7,32 @@ mod backend;
 mod daemon;
 mod single;
 
+const HELP: &str = "Usage: hauler-desktop [--minimized] [LINK]...
+
+Hauler's window. http(s) links given are offered for download; when Hauler
+already runs they go to that window.
+
+  --minimized    start in the tray
+  -V, --version  print the version
+  -h, --help     print this help
+";
+
+/// `--version` and `--help` answer on the terminal, before anything needs a display.
+fn answer_version_or_help() {
+    for a in std::env::args_os().skip(1) {
+        match a.to_str() {
+            Some("--version" | "-V") => println!("hauler-desktop {}", env!("CARGO_PKG_VERSION")),
+            Some("--help" | "-h") => print!("{HELP}"),
+            _ => continue,
+        }
+        std::process::exit(0);
+    }
+}
+
 fn main() {
     // uQ's log format and a crash record on a panic (uQ's native/uq-diag).
     hauler_ipc::uq_diag::init("hauler", "warn");
+    answer_version_or_help();
     // Already running: hand it our links (or have it show its window) and go.
     let demo = std::env::var_os("HAULER_DESKTOP_DEMO").is_some();
     if !demo && !single::claim(&single::links(std::env::args().skip(1))) {

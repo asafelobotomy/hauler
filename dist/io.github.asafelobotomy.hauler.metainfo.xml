@@ -29,6 +29,11 @@
   <project_license>GPL-3.0-or-later</project_license>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.2.8" date="2026-12-04">
+      <description>
+        <p>hauler-desktop answers --version and --help on the terminal without a display.</p>
+      </description>
+    </release>
     <release version="0.2.7" date="2026-12-04">
       <description>
         <p>The mouse wheel only scrolls: it no longer switches the tab or changes a drop-down box or number box the pointer is over.</p>
