@@ -23,7 +23,8 @@ fn main() {
     .files(["src/backend.rs", "src/app.rs"])
     .cpp_file("cpp/app.cpp")
     .cpp_file("cpp/theme.cpp")
-    .cpp_file("cpp/uqkdetheme.cpp");
+    .cpp_file("cpp/uqkdetheme.cpp")
+    .cpp_file("cpp/uqwheel_quick.cpp");
     // SAFETY: only adds a warning flag; nothing cxx-qt relies on changes.
     // GCC 16 warns about Qt's own headers here, which we cannot fix.
     let builder = unsafe {

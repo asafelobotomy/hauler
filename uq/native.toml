@@ -17,3 +17,7 @@ files = ["scripts/check-loc.sh"]
 [uq-pagetest]
 version = "1.0.0"
 dir = "tests/uq"
+
+[uq-wheel]
+version = "1.0.0"
+files = ["crates/hauler-desktop/cpp/uqwheel.h", "crates/hauler-desktop/cpp/uqwheel_quick.cpp"]
