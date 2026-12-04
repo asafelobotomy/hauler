@@ -26,9 +26,9 @@ jobs:
   bin:
     permissions:
       contents: write
-    uses: asafelobotomy/uq/.github/workflows/aur-bin.yml@3c352b18af527ae26054e74387d937240fbc66b4 # main after uq#275
+    uses: asafelobotomy/uq/.github/workflows/aur-bin.yml@68b88fdd84d8dc234c99df4b8941229d3a006d16 # main after uq#279
     with:
       package: hauler
       tag: ${{ inputs.tag }}
-      uq-ref: 3c352b18af527ae26054e74387d937240fbc66b4
+      uq-ref: 68b88fdd84d8dc234c99df4b8941229d3a006d16
       artifact: ${{ inputs.artifact }}
