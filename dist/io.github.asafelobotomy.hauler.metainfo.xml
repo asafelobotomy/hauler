@@ -29,6 +29,11 @@
   <project_license>GPL-3.0-or-later</project_license>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.2.7" date="2026-12-04">
+      <description>
+        <p>The mouse wheel only scrolls: it no longer switches the tab or changes a drop-down box or number box the pointer is over.</p>
+      </description>
+    </release>
     <release version="0.2.6" date="2026-12-03">
       <description>
         <p>Downloads use the ring TLS backend, so building hauler no longer needs cmake. Smaller, faster release builds. The AppImage and static builds are gone: hauler installs from the AUR.</p>

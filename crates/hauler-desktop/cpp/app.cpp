@@ -1,5 +1,6 @@
 #include "hauler-desktop/cpp/app.h"
 #include "hauler-desktop/cpp/theme.h"
+#include "hauler-desktop/cpp/uqwheel.h"
 
 #include <QClipboard>
 #include <QGuiApplication>
@@ -34,6 +35,9 @@ std::unique_ptr<QApplication> hauler_new_application(rust::Str version)
     QApplication::setQuitOnLastWindowClosed(false);
     // Colours, icons and font come from uQ's theme (default), live; the system look without uQ.
     hauler_follow_uq_theme();
+    // The mouse wheel only scrolls: it never changes a tab, drop-down box or number box the
+    // pointer is over (uQ's uq-wheel kit).
+    uqwheel::guardQuick();
     return app;
 }
 
