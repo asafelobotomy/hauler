@@ -238,6 +238,18 @@ QQC2.ItemDelegate {
                         id: hoverHandler
                     }
                 }
+                // A failed download's whole error, with its address, for a search or a report.
+                QQC2.ToolButton {
+                    objectName: "copyError"
+                    visible: item.status === "failed" && item.error !== ""
+                    display: QQC2.AbstractButton.IconOnly
+                    implicitHeight: details.implicitHeight + Kirigami.Units.smallSpacing
+                    implicitWidth: implicitHeight
+                    action: UqCopyAction { copyText: item.status === "failed" ? item.displayName + "\n" + item.url + "\n" + item.error : "" }
+                    QQC2.ToolTip.text: action.text
+                    QQC2.ToolTip.visible: hovered
+                    QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+                }
                 Item {
                     visible: !details.visible
                     Layout.fillWidth: true
