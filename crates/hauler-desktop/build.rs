@@ -5,6 +5,7 @@ fn main() {
         QmlFile::from("qml/Main.qml"),
         QmlFile::from("qml/Fmt.qml").singleton(true),
         QmlFile::from("qml/TaskModel.qml"),
+        QmlFile::from("qml/UqCopyAction.qml"),
         QmlFile::from("qml/TasksPage.qml"),
         QmlFile::from("qml/TaskDelegate.qml"),
         QmlFile::from("qml/TaskState.qml"),
