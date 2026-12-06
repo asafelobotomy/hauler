@@ -77,6 +77,33 @@ pub struct Settings {
     /// on; off leaves them to curl.
     #[serde(default = "off")]
     pub handoff_system: Handoff,
+    /// Proxy for every download: empty follows the system (`https_proxy` and friends), `none`
+    /// goes direct, else an `http://`, `https://`, `socks5://` or `socks5h://` address.
+    #[serde(default)]
+    pub proxy: String,
+    /// Sort what people add into Videos, Music, Pictures and Documents by file type; anything
+    /// else, and every hand-off from an app, goes to `download_dir`.
+    #[serde(default = "yes")]
+    pub categories: bool,
+    /// `HH:MM-HH:MM` local time, empty for none: during these hours `quiet_limit` applies.
+    #[serde(default)]
+    pub quiet_hours: String,
+    /// Bytes per second for everything during quiet hours; 0 holds what people add until they
+    /// end (hand-offs from apps still run).
+    #[serde(default)]
+    pub quiet_limit: u64,
+}
+
+/// Minutes after midnight for each end of `HH:MM-HH:MM`; `None` for anything else.
+pub fn parse_quiet_hours(s: &str) -> Option<(u32, u32)> {
+    let minutes = |t: &str| -> Option<u32> {
+        let (h, m) = t.trim().split_once(':')?;
+        let (h, m): (u32, u32) = (h.parse().ok()?, m.parse().ok()?);
+        (h < 24 && m < 60 && t.trim().len() == 5).then_some(h * 60 + m)
+    };
+    let (a, b) = s.split_once('-')?;
+    let (a, b) = (minutes(a)?, minutes(b)?);
+    (a != b).then_some((a, b))
 }
 
 impl Settings {
@@ -113,4 +140,22 @@ pub struct SettingsPatch {
     pub handoff_apps: Option<Handoff>,
     pub handoff_browser: Option<Handoff>,
     pub handoff_system: Option<Handoff>,
+    pub proxy: Option<String>,
+    pub categories: Option<bool>,
+    pub quiet_hours: Option<String>,
+    pub quiet_limit: Option<u64>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_quiet_hours;
+
+    #[test]
+    fn quiet_hours_parse() {
+        assert_eq!(parse_quiet_hours("23:00-07:30"), Some((23 * 60, 7 * 60 + 30)));
+        assert_eq!(parse_quiet_hours(" 09:00 - 17:00 "), Some((9 * 60, 17 * 60)));
+        for bad in ["", "23:00", "24:00-01:00", "7:00-08:00", "08:00-08:00", "08:60-09:00", "a-b"] {
+            assert_eq!(parse_quiet_hours(bad), None, "{bad}");
+        }
+    }
 }

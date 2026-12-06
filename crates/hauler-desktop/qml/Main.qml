@@ -61,6 +61,11 @@ Kirigami.ApplicationWindow {
         onTaskRemoved: id => tasks.removeId(id)
         onProgress: json => tasks.applyProgress(JSON.parse(json))
         onFailed: message => root.showPassiveNotification(message, "long")
+        onDuplicate: (message, paramsJson) => root.showPassiveNotification(qsTr("Already downloaded: %1").arg(message), "long", qsTr("Download Again"), () => {
+            const p = JSON.parse(paramsJson);
+            p.again = true;
+            backend.add(JSON.stringify(p));
+        })
         onLaunchedAgain: urls => {
             root.showWindow();
             if (urls !== "")

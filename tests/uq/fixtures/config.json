@@ -64,35 +64,63 @@
     {
       "key": "handoff_apps",
       "kind": "choice",
-      "min": null,
-      "max": null
+      "max": null,
+      "min": null
     },
     {
       "key": "handoff_browser",
       "kind": "choice",
-      "min": null,
-      "max": null
+      "max": null,
+      "min": null
     },
     {
       "key": "handoff_system",
       "kind": "choice",
-      "min": null,
-      "max": null
+      "max": null,
+      "min": null
+    },
+    {
+      "key": "proxy",
+      "kind": "text",
+      "max": null,
+      "min": null
+    },
+    {
+      "key": "categories",
+      "kind": "bool",
+      "max": null,
+      "min": null
+    },
+    {
+      "key": "quiet_hours",
+      "kind": "text",
+      "max": null,
+      "min": null
+    },
+    {
+      "key": "quiet_limit",
+      "kind": "size",
+      "max": null,
+      "min": 0
     }
   ],
   "settings": {
+    "categories": true,
     "connections": 8,
     "download_dir": "/home/user/Downloads",
     "global_limit": 0,
+    "handoff_apps": "headless",
+    "handoff_browser": "headless",
+    "handoff_system": "off",
     "history_days": 0,
     "https_only": false,
     "max_active": 3,
     "min_free": 0,
     "pause_on_metered": true,
-    "scrub_headers": false,
+    "proxy": "",
+    "quiet_hours": "",
+    "quiet_limit": 0,
     "scan_downloads": false,
-    "handoff_apps": "headless",
-    "handoff_browser": "headless",
-    "handoff_system": "off"
+    "scrub_headers": false
   }
 }

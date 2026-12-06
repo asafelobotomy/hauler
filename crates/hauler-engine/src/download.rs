@@ -90,19 +90,47 @@ impl Default for Options {
     }
 }
 
-/// An HTTP client suited to segmented downloads. HTTP/2 is deliberately not
-/// enabled: it would multiplex every segment onto one TCP connection and lose
-/// the point of parallel connections.
+/// An HTTP client suited to segmented downloads, using the system's proxy settings.
 pub fn client() -> Result<Client> {
+    client_with_proxy("")
+}
+
+/// As [`client`], through `proxy`: empty follows the system (`https_proxy`, `all_proxy`,
+/// `no_proxy`), `none` goes direct, else an `http://`, `https://`, `socks5://` or `socks5h://`
+/// address, with `user:password@` if the proxy needs a login. HTTP/2 is deliberately not
+/// enabled: it would multiplex every segment onto one TCP connection and lose the point of
+/// parallel connections.
+pub fn client_with_proxy(proxy: &str) -> Result<Client> {
     // ring is rustls's crypto here (as in uQ), not aws-lc-rs: no C/CMake build. Installing it
     // twice is harmless, so every call tries and the first one wins.
     let _ = rustls::crypto::ring::default_provider().install_default();
-    Ok(Client::builder()
+    let mut builder = Client::builder()
         .user_agent(concat!("hauler/", env!("CARGO_PKG_VERSION")))
         .connect_timeout(Duration::from_secs(15))
         .pool_max_idle_per_host(64)
-        .tcp_nodelay(true)
-        .build()?)
+        .tcp_nodelay(true);
+    match proxy.trim() {
+        "" => {}
+        "none" => builder = builder.no_proxy(),
+        p => {
+            check_proxy(p)?;
+            builder = builder.proxy(reqwest::Proxy::all(p)?);
+        }
+    }
+    Ok(builder.build()?)
+}
+
+/// A proxy address hauler accepts: http, https, socks5 or socks5h, with a host.
+pub fn check_proxy(proxy: &str) -> Result<()> {
+    let bad = |why: &str| Error::Proxy(format!("{proxy}: {why}"));
+    let url = Url::parse(proxy).map_err(|e| bad(&e.to_string()))?;
+    if !matches!(url.scheme(), "http" | "https" | "socks5" | "socks5h") {
+        return Err(bad("use http://, https://, socks5:// or socks5h://"));
+    }
+    if url.host_str().is_none_or(str::is_empty) {
+        return Err(bad("no host"));
+    }
+    Ok(())
 }
 
 /// Live counters for a running download.
@@ -217,7 +245,14 @@ pub async fn prepare(client: Client, url: &str, dir: &Path, opts: Options) -> Re
     // Progress on disk, but the server now answers from another URL with a
     // different file: more likely a "too many downloads" page than a new
     // version. Wait rather than throw the progress away.
-    if let Some(saved) = &saved
+    // A new address for the same download (a relinked, expired link): the bytes here are kept
+    // when the size agrees and no validator on both sides disagrees.
+    let relinked = saved.as_ref().is_some_and(|s| !s.segments.is_empty() && s.url != url);
+    if relinked && let Some(saved) = &saved {
+        if !saved.matches_relinked(probe.size.unwrap_or(0), probe.etag.as_deref()) {
+            return Err(Error::OtherFile { have: saved.size, now: probe.size });
+        }
+    } else if let Some(saved) = &saved
         && !saved.segments.is_empty()
         && probe.final_url != saved.final_url
         && !saved.matches(probe.size.unwrap_or(0), probe.etag.as_deref(), probe.last_modified.as_deref())
@@ -230,7 +265,11 @@ pub async fn prepare(client: Client, url: &str, dir: &Path, opts: Options) -> Re
             let mut plan = None;
             if let Some(saved) = saved {
                 let part_ok = fs::metadata(&part).map(|m| m.len() == size).unwrap_or(false);
-                let same = saved.matches(size, probe.etag.as_deref(), probe.last_modified.as_deref());
+                let same = if relinked {
+                    saved.matches_relinked(size, probe.etag.as_deref())
+                } else {
+                    saved.matches(size, probe.etag.as_deref(), probe.last_modified.as_deref())
+                };
                 if same && part_ok && saved.is_resumable() {
                     plan = Some(Plan::from_state(&saved.segments, opts.min_split));
                 } else {

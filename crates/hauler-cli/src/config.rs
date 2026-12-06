@@ -48,7 +48,8 @@ enum ConfigCommand {
     Set {
         /// One of: max_active, connections, global_limit, download_dir, pause_on_metered, history_days,
         /// scrub_headers, https_only, min_free, scan_downloads, handoff_apps, handoff_browser, handoff_system
-        /// (off, headless, window; ask for the browser only).
+        /// (off, headless, window; ask for the browser only), proxy (empty, none, or http://, socks5://...),
+        /// categories, quiet_hours (HH:MM-HH:MM, or empty), quiet_limit (0 holds downloads).
         key: String,
         value: String,
         /// Print what would change, and change nothing.
@@ -74,6 +75,10 @@ const SCHEMA: &[(&str, &str, Option<u64>, Option<u64>)] = &[
     ("handoff_apps", "choice", None, None),
     ("handoff_browser", "choice", None, None),
     ("handoff_system", "choice", None, None),
+    ("proxy", "text", None, None),
+    ("categories", "bool", None, None),
+    ("quiet_hours", "text", None, None),
+    ("quiet_limit", "size", Some(0), None),
 ];
 
 pub async fn run(args: ConfigArgs) -> anyhow::Result<ExitCode> {
@@ -99,6 +104,10 @@ fn values(s: &Settings) -> Value {
         "handoff_apps": s.handoff_apps.as_str(),
         "handoff_browser": s.handoff_browser.as_str(),
         "handoff_system": s.handoff_system.as_str(),
+        "proxy": s.proxy,
+        "categories": s.categories,
+        "quiet_hours": s.quiet_hours,
+        "quiet_limit": s.quiet_limit,
     })
 }
 
@@ -128,6 +137,13 @@ async fn show(as_json: bool) -> anyhow::Result<ExitCode> {
     println!("handoff_apps      {}", s.handoff_apps.as_str());
     println!("handoff_browser   {}", s.handoff_browser.as_str());
     println!("handoff_system    {}", s.handoff_system.as_str());
+    println!("proxy             {}", if s.proxy.is_empty() { "system" } else { &s.proxy });
+    println!("categories        {}", s.categories);
+    println!("quiet_hours       {}", if s.quiet_hours.is_empty() { "none" } else { &s.quiet_hours });
+    println!(
+        "quiet_limit       {}",
+        if s.quiet_limit == 0 { "hold".into() } else { format!("{}/s", HumanBytes(s.quiet_limit)) }
+    );
     Ok(ExitCode::SUCCESS)
 }
 
@@ -178,6 +194,22 @@ pub fn patch_for(key: &str, value: &str) -> anyhow::Result<SettingsPatch> {
         "handoff_apps" => p.handoff_apps = Some(handoff(value, false)?),
         "handoff_browser" => p.handoff_browser = Some(handoff(value, true)?),
         "handoff_system" => p.handoff_system = Some(handoff(value, false)?),
+        "categories" => p.categories = Some(parse_bool(value)?),
+        "quiet_limit" => p.quiet_limit = Some(parse_size(value).map_err(anyhow::Error::msg)?),
+        "proxy" => {
+            let v = value.trim();
+            if !matches!(v, "" | "none" | "system") {
+                hauler_engine::check_proxy(v)?;
+            }
+            p.proxy = Some(if v == "system" { String::new() } else { v.to_owned() });
+        }
+        "quiet_hours" => {
+            let v = value.trim();
+            if !matches!(v, "" | "none") && hauler_ipc::parse_quiet_hours(v).is_none() {
+                bail!("{v:?} is not HH:MM-HH:MM, like 23:00-07:00");
+            }
+            p.quiet_hours = Some(if v == "none" { String::new() } else { v.to_owned() });
+        }
         "download_dir" => {
             let dir = std::path::absolute(value)?;
             if !dir.is_dir() {

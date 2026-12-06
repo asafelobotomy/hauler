@@ -127,7 +127,7 @@ id = "preview-config"
 argv = ["/usr/bin/hauler", "config", "set", "--dry-run", "--json"]
 output = "json"
 timeout_ms = 10000
-args = [{ name = "key", pattern = '^(max_active|connections|global_limit|download_dir|pause_on_metered|history_days|scrub_headers|https_only|min_free|scan_downloads|handoff_apps|handoff_browser|handoff_system)$' }, { name = "value", pattern = '^[^\x00-\x1f\x7f]{0,600}$' }]
+args = [{ name = "key", pattern = '^(max_active|connections|global_limit|download_dir|pause_on_metered|history_days|scrub_headers|https_only|min_free|scan_downloads|handoff_apps|handoff_browser|handoff_system|proxy|categories|quiet_hours|quiet_limit)$' }, { name = "value", pattern = '^[^\x00-\x1f\x7f]{0,600}$' }]
 
 [[command]]
 id = "preview-remove"
@@ -213,7 +213,7 @@ id = "config-set"
 argv = ["/usr/bin/hauler", "config", "set", "--json"]
 output = "json"
 timeout_ms = 10000
-args = [{ name = "key", pattern = '^(max_active|connections|global_limit|download_dir|pause_on_metered|history_days|scrub_headers|https_only|min_free|scan_downloads|handoff_apps|handoff_browser|handoff_system)$' }, { name = "value", pattern = '^[^\x00-\x1f\x7f]{0,600}$' }]
+args = [{ name = "key", pattern = '^(max_active|connections|global_limit|download_dir|pause_on_metered|history_days|scrub_headers|https_only|min_free|scan_downloads|handoff_apps|handoff_browser|handoff_system|proxy|categories|quiet_hours|quiet_limit)$' }, { name = "value", pattern = '^[^\x00-\x1f\x7f]{0,600}$' }]
 
 # The same, for a change that would remove history or forget saved logins: the plan comes first.
 [[command]]
@@ -221,7 +221,7 @@ id = "config-set-confirmed"
 argv = ["/usr/bin/hauler", "config", "set", "--json"]
 output = "json"
 timeout_ms = 10000
-args = [{ name = "key", pattern = '^(max_active|connections|global_limit|download_dir|pause_on_metered|history_days|scrub_headers|https_only|min_free|scan_downloads|handoff_apps|handoff_browser|handoff_system)$' }, { name = "value", pattern = '^[^\x00-\x1f\x7f]{0,600}$' }]
+args = [{ name = "key", pattern = '^(max_active|connections|global_limit|download_dir|pause_on_metered|history_days|scrub_headers|https_only|min_free|scan_downloads|handoff_apps|handoff_browser|handoff_system|proxy|categories|quiet_hours|quiet_limit)$' }, { name = "value", pattern = '^[^\x00-\x1f\x7f]{0,600}$' }]
 confirm = "Apply the change to %s?"
 preview = "preview-config"
 

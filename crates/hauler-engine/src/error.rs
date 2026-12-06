@@ -27,6 +27,11 @@ pub enum Error {
     Insecure(String),
     #[error("not enough free space: needs {need} bytes and a reserve of {reserve}, but {free} are free")]
     NoSpace { need: u64, reserve: u64, free: u64 },
+    #[error("bad proxy {0}")]
+    Proxy(String),
+    /// A relinked download's new address serves another file than the one partly here.
+    #[error("the new address gives a different file ({}), not the {have} bytes being downloaded", now.map_or("size unknown".to_owned(), |n| format!("{n} bytes")))]
+    OtherFile { have: u64, now: Option<u64> },
     #[error("i/o error: {0}")]
     Io(#[from] std::io::Error),
     #[error("checksum mismatch: expected {expected}, got {actual}")]

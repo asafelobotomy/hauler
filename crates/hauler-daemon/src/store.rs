@@ -126,7 +126,7 @@ impl Store {
         self.conn.lock().unwrap().execute(
             "UPDATE tasks SET filename = ?2, speed_limit = ?3, priority = ?4, state = ?5, size = ?6,
                  received = ?7, resumable = ?8, error = ?9, finished_at = ?10,
-                 scan_state = ?11, scan_detail = ?12, scan_at = ?13
+                 scan_state = ?11, scan_detail = ?12, scan_at = ?13, url = ?14
              WHERE id = ?1",
             params![
                 info.id,
@@ -142,6 +142,7 @@ impl Store {
                 info.scan.as_ref().map(|r| r.state.as_str()),
                 info.scan.as_ref().map(|r| r.detail.as_str()),
                 info.scan.as_ref().map(|r| r.at),
+                info.url,
             ],
         )?;
         Ok(())
@@ -342,6 +343,10 @@ mod tests {
             handoff_apps: hauler_ipc::Handoff::Headless,
             handoff_browser: hauler_ipc::Handoff::Headless,
             handoff_system: hauler_ipc::Handoff::Off,
+            proxy: "socks5h://127.0.0.1:9050".into(),
+            categories: false,
+            quiet_hours: "23:00-07:00".into(),
+            quiet_limit: 1024,
         };
         store.save_settings(&settings).unwrap();
         assert_eq!(store.load_settings().unwrap(), Some(settings));

@@ -52,6 +52,22 @@ pub struct AddArgs {
     /// Add without starting.
     #[arg(long)]
     paused: bool,
+    /// Download it again even if it was downloaded before and the file is still there.
+    #[arg(long)]
+    again: bool,
+}
+
+/// Give a download a new address when its link expired; what was downloaded is kept.
+#[derive(Args)]
+pub struct RelinkArgs {
+    id: TaskId,
+    url: String,
+}
+
+pub async fn relink(args: RelinkArgs) -> anyhow::Result<ExitCode> {
+    let t = connect().await?.relink(args.id, &args.url).await?;
+    println!("{}\t{}\t{}", t.id, t.state.as_str(), t.url);
+    Ok(ExitCode::SUCCESS)
 }
 
 pub async fn add(args: AddArgs) -> anyhow::Result<ExitCode> {
@@ -79,6 +95,7 @@ pub async fn add(args: AddArgs) -> anyhow::Result<ExitCode> {
                 limit: args.limit,
                 priority: args.priority,
                 paused: args.paused,
+                again: args.again,
             })
             .await?;
         println!("{}\t{}\t{}", task.id, task.state.as_str(), task.url);

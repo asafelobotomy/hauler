@@ -141,6 +141,11 @@ impl Client {
         self.call(method::SCAN, IdParams { id }).await
     }
 
+    /// A new address for a download whose link expired; its progress is kept.
+    pub async fn relink(&mut self, id: TaskId, url: &str) -> Result<TaskInfo, ClientError> {
+        self.call(method::RELINK, crate::RelinkParams { id, url: url.to_owned() }).await
+    }
+
     pub async fn forget_headers(&mut self) -> Result<u32, ClientError> {
         self.call(method::FORGET_HEADERS, Value::Null).await
     }

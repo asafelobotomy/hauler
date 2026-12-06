@@ -5,14 +5,15 @@
     "paused": 2,
     "queued": 0,
     "running": 1,
-    "total": 8,
     "scanning": 0,
-    "threats": 1
+    "threats": 1,
+    "total": 8
   },
   "network": {
     "metered": false,
     "online": true,
-    "open": true
+    "open": true,
+    "quiet": false
   },
   "ok": true,
   "queued": 0,

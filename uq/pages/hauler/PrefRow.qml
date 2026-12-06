@@ -11,7 +11,7 @@ ColumnLayout {
     id: row
 
     property var host
-    /// {key, label, kind, min, max, help} from Logic.PREFS.
+    /// {key, label, kind, min, max, help} from Logic.PREFS; a text row also has pattern and hint.
     property var def
     property string settingId: ""
     readonly property var saved: row.host ? row.host.setting(row.def.key) : undefined
@@ -69,7 +69,7 @@ ColumnLayout {
             objectName: "field-" + row.def.key
             visible: row.def.kind !== "bool" && row.def.kind !== "choice"
             text: row.shown
-            implicitWidth: 110
+            implicitWidth: row.def.kind === "text" ? 260 : 110
             onEditingFinished: {
                 if (field.text === row.shown)
                     return;
