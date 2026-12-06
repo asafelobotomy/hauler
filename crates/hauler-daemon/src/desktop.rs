@@ -332,7 +332,10 @@ async fn notify_finished(n: &NotificationsProxy<'_>, task: &TaskInfo) -> Option<
         _ => return None,
     };
     let icon = if task.state == TaskState::Completed { "folder-download" } else { "dialog-error" };
-    let id = n.notify("Hauler", 0, icon, summary, &body, actions, sound_hints(task.state == TaskState::Completed), -1).await.ok()?;
+    let id = n
+        .notify("Hauler", 0, icon, summary, &body, actions, sound_hints(task.state == TaskState::Completed), -1)
+        .await
+        .ok()?;
     Some((id, path))
 }
 
@@ -341,7 +344,8 @@ async fn notify_finished(n: &NotificationsProxy<'_>, task: &TaskInfo) -> Option<
 /// The freedesktop category of a finished or failed download, so the notification service picks
 /// its sound (a done chime, an error), and uQ's sound packs can tell them apart.
 fn sound_hints(done: bool) -> HashMap<&'static str, Variant<'static>> {
-    let (category, sound) = if done { ("transfer.complete", "complete-download") } else { ("transfer.error", "dialog-error") };
+    let (category, sound) =
+        if done { ("transfer.complete", "complete-download") } else { ("transfer.error", "dialog-error") };
     HashMap::from([("category", Variant::from(category)), ("sound-name", Variant::from(sound))])
 }
 
@@ -349,7 +353,10 @@ async fn notify_threat(n: &NotificationsProxy<'_>, task: &TaskInfo) {
     let name = task.name.clone().unwrap_or_else(|| task.url.clone());
     let what = task.scan.as_ref().map(|r| r.detail.as_str()).filter(|d| !d.is_empty()).unwrap_or("a threat");
     let body = format!("{name}: oysterAV found {what}. Don't open it.");
-    let hints = HashMap::from([("category", Variant::from("transfer.error")), ("sound-name", Variant::from("uq-security-threat"))]);
+    let hints = HashMap::from([
+        ("category", Variant::from("transfer.error")),
+        ("sound-name", Variant::from("uq-security-threat")),
+    ]);
     let _ = n.notify("Hauler", 0, "dialog-warning", "Download may be harmful", &body, &[], hints, -1).await;
 }
 
