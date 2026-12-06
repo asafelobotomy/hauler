@@ -107,6 +107,21 @@ XferCommand = /usr/bin/hauler curl --hauler-from pacman -L -C - -f -o %o %u
 DLAGENTS=('https::/usr/bin/hauler curl --hauler-from makepkg -qgb "" -fLC - --retry 3 --retry-delay 3 -o %o %u' ...)
 ```
 
+### Browser downloads (Chromium, Chrome, Brave, Vivaldi, Edge)
+
+Hauler's extension (`browser/chromium`) hands each new download to hauler, as `handoff_browser` says: `headless`
+and `window` take it (with the page's cookies, referrer and user agent), `ask` shows a notification with Hauler and
+Browser buttons, `off` leaves it to the browser. The browser's download is paused while hauler decides and is only
+cancelled once hauler has added it. Downloads from private windows always stay in the browser.
+
+No web store is involved. As root, `hauler browser install` packs the extension as a CRX signed with this machine's
+own key (`/var/lib/hauler/browser`) and sets each installed browser's `ExtensionInstallForcelist` policy to that local
+file; browsers add it when they next start, and the package refreshes it on update. Each user runs
+`hauler browser connect` once so browsers that only look in the user's folder (Brave, Vivaldi, Edge) find the native
+helper (`/usr/lib/hauler/native-host`, which runs `hauler native-host`). `hauler browser remove` and
+`hauler browser disconnect` undo both; Bindle's "Browser downloads through hauler" module does all of it. A browser
+reads one `ExtensionInstallForcelist`: if another policy file of yours sets it too, merge the two.
+
 Standalone, without the daemon:
 
 ```sh
