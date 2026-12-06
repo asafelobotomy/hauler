@@ -29,6 +29,9 @@
   <project_license>GPL-3.0-or-later</project_license>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.3.1" date="2026-12-06">
+      <description><p>Browser downloads can go to Hauler. Its extension for Chromium, Chrome, Brave, Vivaldi and Edge is installed from this machine, with no web store, by hauler browser install (Bindle does it), and follows the "From the browser" setting: in the background, open the window, ask, or off.</p></description>
+    </release>
     <release version="0.3.0" date="2026-12-06">
       <description><p>Hauler can take every download on the system. Apps hand downloads over with hauler fetch, hauler curl is a curl-compatible front end that sends file downloads to Hauler and everything else to the real curl, and pacman and makepkg can download through it. A new setting chooses, for apps, the browser and the system, whether hand-offs run headless, open the window, or are not taken. Downloads show which app sent them, and hand-offs run beside the normal queue.</p></description>
     </release>

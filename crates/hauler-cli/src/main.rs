@@ -4,11 +4,13 @@ use clap::{Parser, Subcommand};
 use hauler_engine::header::{HeaderName, HeaderValue};
 
 mod autostart;
+mod browser;
 mod config;
 mod curl;
 mod fetch;
 mod get;
 mod json;
+mod native_host;
 mod queue;
 mod remote;
 mod scan;
@@ -54,6 +56,15 @@ enum Command {
     Storage(storage::StorageArgs),
     Cleanup(storage::CleanupArgs),
     Scan(scan::ScanArgs),
+    /// Hauler's browser extension for Chromium-family browsers.
+    Browser(browser::BrowserArgs),
+    /// The browser extension's native helper (started by the browser).
+    #[command(hide = true)]
+    NativeHost {
+        /// What the browser passes (the extension's origin); not used.
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
+        args: Vec<String>,
+    },
 }
 
 pub(crate) fn parse_size(s: &str) -> Result<u64, String> {
@@ -89,6 +100,8 @@ async fn main() -> anyhow::Result<ExitCode> {
         Command::Add(args) => remote::add(args).await,
         Command::Fetch(args) => fetch::run(args).await,
         Command::Curl { args } => curl::run(args).await,
+        Command::Browser(args) => browser::run(args),
+        Command::NativeHost { .. } => native_host::run().await,
         Command::List(args) => queue::list(args).await,
         Command::Pause(args) => remote::pause(args).await,
         Command::Resume(args) => remote::resume(args).await,

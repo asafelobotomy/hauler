@@ -1,0 +1,3 @@
+#!/bin/sh
+# Hauler's native messaging helper for its browser extension (hauler browser --help).
+exec /usr/bin/hauler native-host "$@"
