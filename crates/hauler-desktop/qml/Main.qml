@@ -12,6 +12,8 @@ Kirigami.ApplicationWindow {
     readonly property var network: backend.networkJson ? JSON.parse(backend.networkJson) : null
     readonly property int runningCount: tasks.runningCount
     readonly property real totalSpeed: tasks.totalSpeed
+    // The tray mark's colour: the window's text colour, which follows uQ's theme live.
+    readonly property color trayColour: Kirigami.Theme.textColor
 
     title: "Hauler"
     // With --minimized, start in the tray (if there is one).
@@ -177,7 +179,11 @@ Kirigami.ApplicationWindow {
         id: tray
 
         visible: true
-        icon.name: "folder-download"
+        // Hauler's own mark (a hand truck hauling a download) in the theme's text colour;
+        // the themed download icon only if it can't be written.
+        readonly property string mark: backend.trayIcon(root.trayColour.toString())
+        icon.source: mark
+        icon.name: mark ? "" : "folder-download"
         tooltip: root.runningCount > 0
             ? qsTr("Hauler: %1 downloading, %2").arg(root.runningCount).arg(Fmt.speed(root.totalSpeed))
             : qsTr("Hauler")
@@ -193,8 +199,13 @@ Kirigami.ApplicationWindow {
 
         menu: Platform.Menu {
             Platform.MenuItem {
-                text: root.visible ? qsTr("Hide Window") : qsTr("Show Window")
-                onTriggered: root.visible ? root.hide() : root.showWindow()
+                text: qsTr("Open Hauler")
+                onTriggered: root.showWindow()
+            }
+            Platform.MenuItem {
+                text: qsTr("Hide Window")
+                visible: root.visible
+                onTriggered: root.hide()
             }
             Platform.MenuItem {
                 text: qsTr("Add Download…")

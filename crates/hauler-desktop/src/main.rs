@@ -6,6 +6,7 @@ mod app;
 mod backend;
 mod daemon;
 mod single;
+mod tray;
 
 const HELP: &str = "Usage: hauler-desktop [--minimized] [LINK]...
 
