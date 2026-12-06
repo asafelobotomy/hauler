@@ -33,7 +33,7 @@ pub fn svg(colour: &str) -> Option<String> {
 pub fn icon_url(colour: &str) -> String {
     let Some(svg) = svg(colour) else { return String::new() };
     let dir = dir();
-    let file = dir.join(format!("tray-{}.svg", &colour.trim_start_matches('#')));
+    let file = dir.join(format!("tray-{}.svg", colour.trim_start_matches('#')));
     if !file.exists() && (std::fs::create_dir_all(&dir).is_err() || std::fs::write(&file, svg).is_err()) {
         return String::new();
     }
