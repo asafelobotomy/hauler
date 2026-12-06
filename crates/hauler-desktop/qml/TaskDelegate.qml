@@ -20,6 +20,7 @@ QQC2.ItemDelegate {
     required property int connections
     required property bool resumable
     required property string error
+    required property string source
     required property string scanState
     required property string scanDetail
 
@@ -89,6 +90,9 @@ QQC2.ItemDelegate {
             parts.push(error);
             break;
         }
+        // Which app handed it over, so its downloads can be told from yours.
+        if (source !== "" && !compact)
+            parts.push(source === "browser" ? qsTr("from the browser") : qsTr("from %1").arg(Fmt.appName(source)));
         return parts.join(" · ");
     }
 

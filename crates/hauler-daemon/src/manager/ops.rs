@@ -6,7 +6,8 @@ use std::path::Path;
 use hauler_engine::header::{HeaderName, HeaderValue};
 use hauler_engine::{self as engine, Checksum};
 use hauler_ipc::{
-    AddParams, Event, RpcError, Segment, SegmentMap, Settings, SettingsPatch, Status, TaskId, TaskInfo, TaskState,
+    AddParams, Event, Handoff, RpcError, Segment, SegmentMap, Settings, SettingsPatch, Status, TaskId, TaskInfo,
+    TaskState,
 };
 use tracing::info;
 
@@ -40,8 +41,19 @@ impl Manager {
             return Err(invalid("connections must be 1 to 32".into()));
         }
 
+        if let Some(source) = &p.source
+            && !hauler_ipc::is_source(source)
+        {
+            return Err(invalid(format!("{source:?} is not a source name (a-z, 0-9, . _ -)")));
+        }
+
         let mut inner = self.inner.lock().unwrap();
-        if inner.settings.https_only && url.scheme() != "https" {
+        if let Some(source) = &p.source
+            && inner.settings.handoff_for(source) == Handoff::Off
+        {
+            return Err(RpcError::new(RpcError::HANDOFF_OFF, format!("hand-off is off for {source} downloads")));
+        }
+        if (inner.settings.https_only || p.https_only) && url.scheme() != "https" {
             return Err(invalid("only https downloads are allowed (Settings: https only)".into()));
         }
         let dir = p.dir.unwrap_or_else(|| inner.settings.download_dir.clone());
@@ -68,12 +80,14 @@ impl Manager {
             finished_at: None,
             has_headers: false,
             scan: None,
+            source: p.source.clone(),
         };
         let spec = TaskSpec {
             filename: info.name.clone(),
             headers: p.headers,
             checksum: p.checksum,
             connections: p.connections,
+            https_only: p.https_only,
         };
         info.id = self.store.insert(&info, &spec).map_err(internal)?;
         inner.tasks.insert(info.id, Entry::new(info.clone(), spec));
@@ -256,6 +270,13 @@ impl Manager {
         if let Some(v) = patch.https_only {
             s.https_only = v;
         }
+        // Apps and package tools need their file in a fixed place, so they can't be asked.
+        if patch.handoff_apps == Some(Handoff::Ask) || patch.handoff_system == Some(Handoff::Ask) {
+            return Err(invalid("ask is only for browser downloads"));
+        }
+        s.handoff_apps = patch.handoff_apps.unwrap_or(s.handoff_apps);
+        s.handoff_browser = patch.handoff_browser.unwrap_or(s.handoff_browser);
+        s.handoff_system = patch.handoff_system.unwrap_or(s.handoff_system);
         if let Some(v) = patch.scan_downloads {
             s.scan_downloads = v;
         }

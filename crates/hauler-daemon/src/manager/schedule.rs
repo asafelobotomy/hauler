@@ -15,7 +15,7 @@ use tracing::{error, info, warn};
 
 use tokio::time::Instant;
 
-use super::{Inner, Manager, Running, SAVE_EVERY_TICKS, now, stop};
+use super::{HANDOFF_LANE, Inner, Manager, Running, SAVE_EVERY_TICKS, in_handoff_lane, now, stop};
 
 /// Times in a row a server may turn a download away before it fails.
 pub(super) const MAX_TURNED_AWAY: u32 = 10;
@@ -67,21 +67,29 @@ impl Manager {
             return;
         }
 
-        let slots = inner.settings.max_active.saturating_sub(inner.active()) as usize;
-        if slots == 0 {
-            return;
-        }
+        // Two lanes: what people add (and the browser hands over) shares `max_active`; what apps
+        // and package tools hand over runs beside it, up to HANDOFF_LANE at once, so an app
+        // waiting for a 2 MB file never queues behind someone's 50 GB download.
+        let lanes = [
+            (false, inner.settings.max_active.saturating_sub(inner.active_in(false)) as usize),
+            (true, HANDOFF_LANE.saturating_sub(inner.active_in(true)) as usize),
+        ];
         let now = Instant::now();
-        let mut ready: Vec<_> = inner
-            .tasks
-            .values()
-            .filter(|e| e.run.is_none() && matches!(e.info.state, TaskState::Queued | TaskState::Waiting))
-            .filter(|e| e.retry_at.is_none_or(|t| t <= now))
-            .map(|e| (e.info.state != TaskState::Waiting, -e.info.priority, e.info.id))
-            .collect();
-        ready.sort();
-        for (_, _, id) in ready.into_iter().take(slots) {
-            self.start(&mut inner, id);
+        for (handoff, slots) in lanes {
+            if slots == 0 {
+                continue;
+            }
+            let mut ready: Vec<_> = inner
+                .tasks
+                .values()
+                .filter(|e| e.run.is_none() && matches!(e.info.state, TaskState::Queued | TaskState::Waiting))
+                .filter(|e| e.retry_at.is_none_or(|t| t <= now) && in_handoff_lane(&e.info) == handoff)
+                .map(|e| (e.info.state != TaskState::Waiting, -e.info.priority, e.info.id))
+                .collect();
+            ready.sort();
+            for (_, _, id) in ready.into_iter().take(slots) {
+                self.start(&mut inner, id);
+            }
         }
     }
 
@@ -106,8 +114,10 @@ impl Manager {
             filename: entry.spec.filename.clone(),
             checksum: entry.spec.checksum.as_deref().and_then(|c| c.parse().ok()),
             limiter: vec![entry.limiter.clone(), self.global.clone()],
-            https_only,
+            https_only: https_only || entry.spec.https_only,
             min_free,
+            // An app handed it over for one exact path: an old file there is replaced.
+            replace: in_handoff_lane(&entry.info),
             ..engine::Options::default()
         };
         let handle = tokio::spawn(self.clone().drive(

@@ -24,7 +24,9 @@ Kirigami.ScrollablePage {
                     global_limit: limit.value * 1024,
                     download_dir: dirField.text,
                     pause_on_metered: metered.checked,
-                    scan_downloads: antivirus.checked
+                    scan_downloads: antivirus.checked,
+                    handoff_apps: appsMode.currentValue,
+                    handoff_browser: browserMode.currentValue
                 }));
                 applicationWindow().pageStack.pop();
             }
@@ -75,6 +77,31 @@ Kirigami.ScrollablePage {
         }
         Hint {
             text: qsTr("Others wait in the queue, highest priority first.")
+        }
+
+        Kirigami.Separator {
+            Kirigami.FormData.isSection: true
+            Kirigami.FormData.label: qsTr("Downloads from elsewhere")
+        }
+        HandoffBox {
+            id: appsMode
+
+            Kirigami.FormData.label: qsTr("From other apps:")
+            ask: false
+            current: page.settings.handoff_apps ?? "headless"
+        }
+        Hint {
+            text: qsTr("Apps such as Bindle, romforge and appOFholding hand their downloads to Hauler. They run beside the queue, so they never wait behind big downloads.")
+        }
+        HandoffBox {
+            id: browserMode
+
+            Kirigami.FormData.label: qsTr("From the browser:")
+            ask: true
+            current: page.settings.handoff_browser ?? "headless"
+        }
+        Hint {
+            text: qsTr("Downloads Hauler's browser extension takes over. Off leaves them to the browser.")
         }
 
         Kirigami.Separator {

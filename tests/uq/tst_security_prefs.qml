@@ -79,6 +79,17 @@ PageHarness {
             verify(root.named("switch-pause_on_metered").checked);
         }
 
+        function test_hand_off_is_a_choice_and_only_the_browser_can_ask() {
+            root.tab("Preferences");
+            const apps = root.named("choice-handoff_apps"), web = root.named("choice-handoff_browser");
+            compare(apps.count, 3, "off, in the background, and open Hauler");
+            compare(web.count, 4, "the browser can also ask first");
+            compare(apps.currentIndex, 1, "headless is what hauler holds");
+            apps.activated(2);
+            tryVerify(() => root.runs("config-set").length === 1);
+            compare(root.runs("config-set")[0][2], ["handoff_apps", "window"]);
+        }
+
         function test_a_number_is_checked_here_first_and_then_by_hauler() {
             root.tab("Preferences");
             root.type(root.named("field-max_active"), "abc");

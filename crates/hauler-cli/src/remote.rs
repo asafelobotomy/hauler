@@ -72,6 +72,8 @@ pub async fn add(args: AddArgs) -> anyhow::Result<ExitCode> {
                 dir: dir.clone(),
                 filename: args.output.clone(),
                 headers: headers.clone(),
+                source: None,
+                https_only: false,
                 checksum: args.checksum.clone(),
                 connections: args.connections,
                 limit: args.limit,

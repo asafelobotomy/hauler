@@ -18,34 +18,37 @@ use crate::{parse_header, parse_size};
 #[derive(Args)]
 pub struct GetArgs {
     /// URL to download.
-    url: String,
+    pub(crate) url: String,
     /// Directory to save into.
     #[arg(short = 'd', long, default_value = ".")]
-    dir: PathBuf,
+    pub(crate) dir: PathBuf,
     /// Save under this file name instead of the server's.
     #[arg(short = 'o', long)]
-    output: Option<String>,
+    pub(crate) output: Option<String>,
     /// Parallel connections.
     #[arg(short = 'x', long, default_value_t = 8, value_parser = clap::value_parser!(u16).range(1..=32))]
-    connections: u16,
+    pub(crate) connections: u16,
     /// Smallest piece a segment is split into, e.g. 512K or 4M.
     #[arg(long, default_value = "1M", value_parser = parse_size)]
-    min_split: u64,
+    pub(crate) min_split: u64,
     /// Speed limit in bytes per second, e.g. 2M.
     #[arg(long, value_parser = parse_size)]
-    limit: Option<u64>,
+    pub(crate) limit: Option<u64>,
     /// Verify the result, e.g. sha256:<hex>.
     #[arg(long)]
-    checksum: Option<Checksum>,
+    pub(crate) checksum: Option<Checksum>,
     /// Extra request header, e.g. -H 'Cookie: a=b'. Repeatable.
     #[arg(short = 'H', long = "header", value_parser = parse_header)]
-    headers: Vec<(HeaderName, HeaderValue)>,
+    pub(crate) headers: Vec<(HeaderName, HeaderValue)>,
     /// Discard any saved progress and start over.
     #[arg(long)]
-    restart: bool,
+    pub(crate) restart: bool,
     /// No progress bar.
     #[arg(short, long)]
-    quiet: bool,
+    pub(crate) quiet: bool,
+    /// Replace a file already there instead of saving as `name (1)`.
+    #[arg(long)]
+    pub(crate) replace: bool,
 }
 
 pub async fn run(args: GetArgs) -> anyhow::Result<ExitCode> {
@@ -74,6 +77,7 @@ pub async fn run(args: GetArgs) -> anyhow::Result<ExitCode> {
         filename: args.output,
         checksum: args.checksum,
         restart: args.restart,
+        replace: args.replace,
         limiter: args.limit.map(hauler_engine::Limiter::new).into_iter().collect(),
         ..Options::default()
     };

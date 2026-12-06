@@ -59,13 +59,18 @@ fn start(socket: &Path) -> bool {
     if default_socket(socket) && systemd_socket() {
         return true;
     }
-    let mut cmd = Command::new(haulerd());
+    let mut cmd = Command::new(sibling("haulerd"));
     if !default_socket(socket) {
         cmd.arg("--socket").arg(socket);
     }
+    spawn_detached(cmd)
+}
+
+/// Start `cmd` in a session of its own, with no terminal: it keeps running when the caller (a settings
+/// page command, an app's `hauler fetch`) is stopped or its process group is killed.
+pub fn spawn_detached(mut cmd: Command) -> bool {
     cmd.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
-    // SAFETY: setsid is async-signal-safe and touches no memory; it keeps the daemon alive when the caller (a
-    // settings page command) is stopped or its process group is killed.
+    // SAFETY: setsid is async-signal-safe and touches no memory.
     unsafe {
         cmd.pre_exec(|| {
             libc::setsid();
@@ -92,13 +97,13 @@ fn systemd_socket() -> bool {
         .unwrap_or(false)
 }
 
-/// `haulerd` beside this program, else the one on PATH.
-fn haulerd() -> PathBuf {
+/// `name` (`haulerd`, `hauler-desktop`) beside this program, else the one on PATH.
+pub fn sibling(name: &str) -> PathBuf {
     if let Ok(exe) = std::env::current_exe()
-        && let Some(sibling) = exe.parent().map(|d| d.join("haulerd"))
+        && let Some(sibling) = exe.parent().map(|d| d.join(name))
         && sibling.is_file()
     {
         return sibling;
     }
-    PathBuf::from("haulerd")
+    PathBuf::from(name)
 }

@@ -57,4 +57,14 @@ QtObject {
     function fileUrl(path) {
         return "file://" + path.split("/").map(encodeURIComponent).join("/");
     }
+
+    // How an app that hands Hauler downloads is written (its `--from` name is lower case).
+    readonly property var appNames: ({
+            "appofholding": "appOFholding", "bindle": "Bindle", "bindleup": "bindleUP", "oysterav": "oysterAV",
+            "uqexec": "uQexec", "uqbit": "uQbit", "uq": "uQ", "romforge": "romforge", "noti-fi": "noti-fi"
+        })
+
+    function appName(id) {
+        return appNames[id] ?? id;
+    }
 }

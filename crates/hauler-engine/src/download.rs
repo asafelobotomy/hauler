@@ -61,6 +61,10 @@ pub struct Options {
     /// Keep this many bytes free on the disk: a download that would leave
     /// less is refused before it starts. 0 means no reserve.
     pub min_free: u64,
+    /// A finished file already at the target is replaced when this download completes, instead
+    /// of this one taking `name (1)`: apps that hand hauler a download need it at one exact path.
+    /// Another download's `.part` or `.hauler` there is still never shared.
+    pub replace: bool,
 }
 
 impl Default for Options {
@@ -81,6 +85,7 @@ impl Default for Options {
             limiter: Vec::new(),
             https_only: false,
             min_free: 0,
+            replace: false,
         }
     }
 }
@@ -179,7 +184,8 @@ pub async fn prepare(client: Client, url: &str, dir: &Path, opts: Options) -> Re
 
     let mut target = dir.join(&name);
     let mut resume = !opts.restart && state_path(&target).exists();
-    if !resume && (target.exists() || (!opts.restart && part_path(&target).exists())) {
+    let taken = target.exists() && !opts.replace;
+    if !resume && (taken || (!opts.restart && part_path(&target).exists())) {
         target = free_name(dir, &name);
     }
     // Before anything is created: a refusal leaves no empty `.part` behind.

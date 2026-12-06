@@ -200,6 +200,7 @@ mod tests {
             finished_at: None,
             has_headers: false,
             scan: None,
+            source: None,
         };
         let dirs = folders(std::slice::from_ref(&task), "/not/a/folder");
         assert_eq!(dirs.len(), 1, "a missing folder is skipped");

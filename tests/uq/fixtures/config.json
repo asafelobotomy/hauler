@@ -60,6 +60,24 @@
       "kind": "bool",
       "max": null,
       "min": null
+    },
+    {
+      "key": "handoff_apps",
+      "kind": "choice",
+      "min": null,
+      "max": null
+    },
+    {
+      "key": "handoff_browser",
+      "kind": "choice",
+      "min": null,
+      "max": null
+    },
+    {
+      "key": "handoff_system",
+      "kind": "choice",
+      "min": null,
+      "max": null
     }
   ],
   "settings": {
@@ -72,6 +90,9 @@
     "min_free": 0,
     "pause_on_metered": true,
     "scrub_headers": false,
-    "scan_downloads": false
+    "scan_downloads": false,
+    "handoff_apps": "headless",
+    "handoff_browser": "headless",
+    "handoff_system": "off"
   }
 }

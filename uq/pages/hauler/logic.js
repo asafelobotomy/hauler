@@ -8,7 +8,7 @@ var MAX_TEXT = 300;
 var WORKING = "Working…";
 var APP_ID = "hauler.desktop";
 
-var SETTING_KEYS = "^(max_active|connections|global_limit|download_dir|pause_on_metered|history_days|scrub_headers|https_only|min_free|scan_downloads)$";
+var SETTING_KEYS = "^(max_active|connections|global_limit|download_dir|pause_on_metered|history_days|scrub_headers|https_only|min_free|scan_downloads|handoff_apps|handoff_browser|handoff_system)$";
 var ID = "^[1-9][0-9]{0,17}$";
 var STATE = "^(finished|completed|failed)$";
 var URL_PATTERN = "^https?://[^\\x00-\\x20\\x7f]{1,1000}$";
@@ -37,8 +37,20 @@ var PREFS = [
     { key: "max_active", label: "Downloads at once", kind: "int", min: 1, max: 0, help: "More wait in the queue and start as others finish." },
     { key: "connections", label: "Connections per download", kind: "int", min: 1, max: 32, help: "Used when a download doesn't say. More is faster on slow servers, and some refuse many." },
     { key: "global_limit", label: "Speed limit for all downloads", kind: "size", min: 0, max: 0, help: "Shared by every download, like 2M for 2 MiB a second. 0 means no limit." },
-    { key: "pause_on_metered", label: "Pause on a metered connection", kind: "bool", help: "Holds downloads on a connection NetworkManager calls metered, and resumes them by themselves." }
+    { key: "pause_on_metered", label: "Pause on a metered connection", kind: "bool", help: "Holds downloads on a connection NetworkManager calls metered, and resumes them by themselves." },
+    { key: "handoff_apps", label: "Downloads from other apps", kind: "choice", choices: "apps", help: "Bindle, romforge, appOFholding and other apps hand their downloads to Hauler. They run beside the queue, so they never wait behind big downloads. Off: each app downloads by itself." },
+    { key: "handoff_browser", label: "Downloads from the browser", kind: "choice", choices: "browser", help: "Downloads Hauler's browser extension takes over. Off leaves them to the browser." }
 ];
+
+/// The hand-off modes, as Hauler's `handoff_*` settings name them; "ask" only for the browser.
+var HANDOFF_KEYS = ["off", "headless", "window", "ask"];
+var HANDOFF_NAMES = ["Off", "In the background", "In the background, and open Hauler", "Ask first, with Hauler's Add dialog"];
+
+/// The modes a choice row offers: {keys, names}.
+function handoffChoices(which) {
+    var n = which === "browser" ? 4 : 3;
+    return { keys: HANDOFF_KEYS.slice(0, n), names: HANDOFF_NAMES.slice(0, n) };
+}
 
 var RETENTION = [
     { days: 0, label: "For ever" },
