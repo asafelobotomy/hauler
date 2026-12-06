@@ -1,4 +1,4 @@
-// One preference: a switch or a field for a number or a size, with Hauler's own refusal under it. The settings are
+// One preference: a switch, a choice, or a field for a number or a size, with Hauler's own refusal under it. The settings are
 // followed, so after a change the row shows what Hauler holds.
 import QtQuick
 import QtQuick.Controls as QQC2
@@ -51,10 +51,23 @@ ColumnLayout {
                 row.host.setConfig(row.def.key, want, false);
             }
         }
+        UqComboBox {
+            id: choice
+            readonly property var opts: Logic.handoffChoices(row.def.choices ?? "")
+            objectName: "choice-" + row.def.key
+            visible: row.def.kind === "choice"
+            model: choice.opts.names
+            implicitWidth: 260
+            currentIndex: Math.max(0, choice.opts.keys.indexOf(String(row.saved)))
+            onActivated: index => {
+                choice.currentIndex = Qt.binding(() => Math.max(0, choice.opts.keys.indexOf(String(row.saved))));
+                row.host.setConfig(row.def.key, choice.opts.keys[index], false);
+            }
+        }
         QQC2.TextField {
             id: field
             objectName: "field-" + row.def.key
-            visible: row.def.kind !== "bool"
+            visible: row.def.kind !== "bool" && row.def.kind !== "choice"
             text: row.shown
             implicitWidth: 110
             onEditingFinished: {

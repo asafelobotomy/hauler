@@ -153,7 +153,7 @@ test("config-set: every key hauler lists is accepted by the manifest's key patte
   for (const k of keys) assert.ok(pattern.test(k), k);
   assert.ok(!pattern.test("max_active2") && !pattern.test("x_max_active"));
   // the preferences tab covers the four settings that have no other home
-  const elsewhere = ["download_dir", "history_days", "scrub_headers", "https_only", "min_free", "scan_downloads"];
+  const elsewhere = ["download_dir", "history_days", "scrub_headers", "https_only", "min_free", "scan_downloads", "handoff_system"];
   assert.deepEqual(plain(logic.PREFS.map((p) => p.key)).concat(elsewhere).sort(), plain(keys).sort());
 });
 

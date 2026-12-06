@@ -10,10 +10,12 @@ use std::path::PathBuf;
 
 mod client;
 mod scan;
+mod settings;
 #[rustfmt::skip] pub mod uq_diag;
 
 pub use client::{Client, ClientError, Events};
 pub use scan::{ScanReport, ScanState};
+pub use settings::{Handoff, Settings, SettingsPatch, is_source};
 
 pub type TaskId = i64;
 
@@ -123,6 +125,10 @@ pub struct TaskInfo {
     /// What oysterAV said about the finished file; none until it was scanned.
     #[serde(default)]
     pub scan: Option<ScanReport>,
+    /// The app that handed this download to hauler (`romforge`, `browser`, `pacman`), or none
+    /// when someone added it in hauler itself.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -141,52 +147,14 @@ pub struct AddParams {
     /// Add without starting.
     #[serde(default)]
     pub paused: bool,
-}
-
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct Settings {
-    /// Downloads running at once.
-    pub max_active: u32,
-    /// Default connections per download.
-    pub connections: u16,
-    /// Limit across all downloads in bytes per second; 0 means none.
-    pub global_limit: u64,
-    pub download_dir: String,
-    /// Pause downloads while the connection is metered.
-    pub pause_on_metered: bool,
-    /// Forget finished and failed downloads after this many days; 0 keeps them.
+    /// The app handing this download over (see [`TaskInfo::source`]): it runs in the hand-off
+    /// lane, outside `max_active`, so it never waits behind big downloads.
     #[serde(default)]
-    pub history_days: u32,
-    /// Drop a download's saved request headers (cookies, tokens) once it completes.
-    #[serde(default = "yes")]
-    pub scrub_headers: bool,
-    /// Refuse http URLs, and redirects that end on one.
+    pub source: Option<String>,
+    /// Refuse anything but https for this download, redirects included, whatever the
+    /// `https_only` setting says (curl's `--proto =https`).
     #[serde(default)]
     pub https_only: bool,
-    /// Leave at least this many bytes free on the disk, in bytes; 0 means no reserve.
-    #[serde(default)]
-    pub min_free: u64,
-    /// Scan each download with oysterAV once it completes.
-    #[serde(default)]
-    pub scan_downloads: bool,
-}
-
-fn yes() -> bool {
-    true
-}
-
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
-pub struct SettingsPatch {
-    pub max_active: Option<u32>,
-    pub connections: Option<u16>,
-    pub global_limit: Option<u64>,
-    pub download_dir: Option<String>,
-    pub pause_on_metered: Option<bool>,
-    pub history_days: Option<u32>,
-    pub scrub_headers: Option<bool>,
-    pub https_only: Option<bool>,
-    pub min_free: Option<u64>,
-    pub scan_downloads: Option<bool>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -346,6 +314,8 @@ impl RpcError {
     pub const INTERNAL: i64 = -32603;
     pub const NOT_FOUND: i64 = 1;
     pub const INVALID_STATE: i64 = 2;
+    /// `add` from a source whose hand-off is off: the caller should download it itself.
+    pub const HANDOFF_OFF: i64 = 3;
 
     pub fn new(code: i64, message: impl Into<String>) -> Self {
         Self { code, message: message.into() }

@@ -17,17 +17,26 @@ pub struct TaskSpec {
     pub headers: Vec<(String, String)>,
     pub checksum: Option<String>,
     pub connections: Option<u16>,
+    /// Only https for this one (see `AddParams::https_only`).
+    pub https_only: bool,
 }
 
-/// Databases made before scans existed lack the scan columns.
+/// Databases made before scans (0.2) or hand-offs (0.3) existed lack those columns: each
+/// missing one is added, whichever version made the database.
 fn migrate(conn: &Connection) -> rusqlite::Result<()> {
-    let has_scan = conn.prepare("SELECT 1 FROM pragma_table_info('tasks') WHERE name = 'scan_state'")?.exists([])?;
-    if !has_scan {
-        conn.execute_batch(
-            "ALTER TABLE tasks ADD COLUMN scan_state TEXT;
-             ALTER TABLE tasks ADD COLUMN scan_detail TEXT;
-             ALTER TABLE tasks ADD COLUMN scan_at INTEGER;",
-        )?;
+    let has = |column: &str| -> rusqlite::Result<bool> {
+        conn.prepare("SELECT 1 FROM pragma_table_info('tasks') WHERE name = ?1")?.exists([column])
+    };
+    for (column, add) in [
+        ("scan_state", "ALTER TABLE tasks ADD COLUMN scan_state TEXT"),
+        ("scan_detail", "ALTER TABLE tasks ADD COLUMN scan_detail TEXT"),
+        ("scan_at", "ALTER TABLE tasks ADD COLUMN scan_at INTEGER"),
+        ("source", "ALTER TABLE tasks ADD COLUMN source TEXT"),
+        ("https_only", "ALTER TABLE tasks ADD COLUMN https_only INTEGER NOT NULL DEFAULT 0"),
+    ] {
+        if !has(column)? {
+            conn.execute_batch(add)?;
+        }
     }
     Ok(())
 }
@@ -56,7 +65,9 @@ CREATE TABLE IF NOT EXISTS tasks (
     finished_at INTEGER,
     scan_state  TEXT,
     scan_detail TEXT,
-    scan_at     INTEGER
+    scan_at     INTEGER,
+    source      TEXT,
+    https_only  INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS settings (
     key   TEXT PRIMARY KEY,
@@ -89,8 +100,9 @@ impl Store {
     pub fn insert(&self, info: &TaskInfo, spec: &TaskSpec) -> rusqlite::Result<TaskId> {
         let conn = self.conn.lock().unwrap();
         conn.execute(
-            "INSERT INTO tasks (url, dir, filename, headers, checksum, connections, speed_limit, priority, state, added_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+            "INSERT INTO tasks (url, dir, filename, headers, checksum, connections, speed_limit, priority, state, added_at,
+                                source, https_only)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
             params![
                 info.url,
                 info.dir,
@@ -102,6 +114,8 @@ impl Store {
                 info.priority,
                 info.state.as_str(),
                 info.added_at,
+                info.source,
+                spec.https_only,
             ],
         )?;
         Ok(conn.last_insert_rowid())
@@ -161,7 +175,8 @@ impl Store {
         let conn = self.conn.lock().unwrap();
         let mut stmt = conn.prepare(
             "SELECT id, url, dir, filename, headers, checksum, connections, speed_limit, priority, state,
-                    size, received, resumable, error, added_at, finished_at, scan_state, scan_detail, scan_at
+                    size, received, resumable, error, added_at, finished_at, scan_state, scan_detail, scan_at,
+                    source, https_only
              FROM tasks ORDER BY id",
         )?;
         let rows = stmt.query_map([], |r| {
@@ -192,12 +207,14 @@ impl Store {
                 finished_at: r.get(15)?,
                 has_headers: headers != "[]",
                 scan,
+                source: r.get(19)?,
             };
             let spec = TaskSpec {
                 filename,
                 headers: serde_json::from_str(&headers).unwrap_or_default(),
                 checksum: r.get(5)?,
                 connections: r.get(6)?,
+                https_only: r.get(20)?,
             };
             Ok((info, spec))
         })?;
@@ -225,6 +242,29 @@ impl Store {
 mod tests {
     use super::*;
 
+    #[test]
+    fn a_database_from_0_2_opens_and_keeps_its_downloads() {
+        let path = std::env::temp_dir().join(format!("hauler-migrate-{}.db", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        {
+            let conn = Connection::open(&path).unwrap();
+            // 0.2.9's table: no source, no https_only.
+            conn.execute_batch(
+                "CREATE TABLE tasks (id INTEGER PRIMARY KEY, url TEXT NOT NULL, dir TEXT NOT NULL, filename TEXT,
+                 headers TEXT NOT NULL DEFAULT '[]', checksum TEXT, connections INTEGER, speed_limit INTEGER NOT NULL
+                 DEFAULT 0, priority INTEGER NOT NULL DEFAULT 0, state TEXT NOT NULL, size INTEGER, received INTEGER
+                 NOT NULL DEFAULT 0, resumable INTEGER, error TEXT, added_at INTEGER NOT NULL, finished_at INTEGER,
+                 scan_state TEXT, scan_detail TEXT, scan_at INTEGER);
+                 INSERT INTO tasks (url, dir, state, added_at) VALUES ('https://a.example/x', '/tmp', 'completed', 1);",
+            )
+            .unwrap();
+        }
+        let store = Store::open(&path).unwrap();
+        let (info, spec) = store.load_all().unwrap().pop().unwrap();
+        assert_eq!((info.source, spec.https_only), (None, false));
+        std::fs::remove_file(&path).unwrap();
+    }
+
     fn info() -> TaskInfo {
         TaskInfo {
             id: 0,
@@ -244,6 +284,7 @@ mod tests {
             finished_at: None,
             has_headers: false,
             scan: None,
+            source: Some("romforge".into()),
         }
     }
 
@@ -284,6 +325,7 @@ mod tests {
         assert_eq!(loaded.state, TaskState::Paused);
         assert_eq!(loaded.received, 5);
         assert_eq!(loaded.name.as_deref(), Some("a.iso"));
+        assert_eq!(loaded.source.as_deref(), Some("romforge"), "the source survives a restart");
         assert_eq!(spec.headers, vec![("Cookie".to_string(), "a=b".to_string())]);
 
         let settings = Settings {
@@ -297,6 +339,9 @@ mod tests {
             https_only: false,
             min_free: 0,
             scan_downloads: true,
+            handoff_apps: hauler_ipc::Handoff::Headless,
+            handoff_browser: hauler_ipc::Handoff::Headless,
+            handoff_system: hauler_ipc::Handoff::Off,
         };
         store.save_settings(&settings).unwrap();
         assert_eq!(store.load_settings().unwrap(), Some(settings));

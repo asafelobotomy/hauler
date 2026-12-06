@@ -217,6 +217,7 @@ pub(crate) mod tests {
             finished_at: Some(0),
             has_headers: false,
             scan: None,
+            source: None,
         }
     }
 

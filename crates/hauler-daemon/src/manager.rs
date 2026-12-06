@@ -10,7 +10,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use hauler_engine::{self as engine, CancellationToken, Limiter, Progress};
-use hauler_ipc::{Event, NetworkState, RpcError, ScanState, Settings, TaskId, TaskInfo, TaskState};
+use hauler_ipc::{Event, Handoff, NetworkState, RpcError, ScanState, Settings, TaskId, TaskInfo, TaskState};
 use tokio::sync::{Notify, broadcast, watch};
 use tokio::task::JoinHandle;
 use tokio::time::Instant;
@@ -76,6 +76,20 @@ impl Inner {
     fn active(&self) -> u32 {
         self.tasks.values().filter(|e| e.run.is_some()).count() as u32
     }
+
+    /// Running downloads in the hand-off lane (`true`) or the shared one.
+    fn active_in(&self, handoff: bool) -> u32 {
+        self.tasks.values().filter(|e| e.run.is_some() && in_handoff_lane(&e.info) == handoff).count() as u32
+    }
+}
+
+/// Hand-offs from apps and package tools running at once, beside `max_active`.
+pub const HANDOFF_LANE: u32 = 4;
+
+/// Whether a download runs in the hand-off lane: handed over by an app or a package tool.
+/// The browser's are what people chose to download, so they share the ordinary queue.
+pub fn in_handoff_lane(info: &TaskInfo) -> bool {
+    info.source.as_deref().is_some_and(|s| s != "browser")
 }
 
 pub struct Manager {
@@ -126,6 +140,9 @@ impl Manager {
             https_only: false,
             min_free: 0,
             scan_downloads: false,
+            handoff_apps: Handoff::Headless,
+            handoff_browser: Handoff::Headless,
+            handoff_system: Handoff::Off,
         });
 
         let mut tasks = BTreeMap::new();

@@ -5,6 +5,8 @@ use hauler_engine::header::{HeaderName, HeaderValue};
 
 mod autostart;
 mod config;
+mod curl;
+mod fetch;
 mod get;
 mod json;
 mod queue;
@@ -25,6 +27,13 @@ struct Cli {
 enum Command {
     Get(get::GetArgs),
     Add(remote::AddArgs),
+    Fetch(fetch::FetchArgs),
+    /// curl, for saving files: a plain download goes through hauler, anything else to curl.
+    #[command(disable_help_flag = true)]
+    Curl {
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
+        args: Vec<String>,
+    },
     #[command(alias = "ls")]
     List(queue::ListArgs),
     /// Pause downloads.
@@ -78,6 +87,8 @@ async fn main() -> anyhow::Result<ExitCode> {
     match Cli::parse().command {
         Command::Get(args) => get::run(args).await,
         Command::Add(args) => remote::add(args).await,
+        Command::Fetch(args) => fetch::run(args).await,
+        Command::Curl { args } => curl::run(args).await,
         Command::List(args) => queue::list(args).await,
         Command::Pause(args) => remote::pause(args).await,
         Command::Resume(args) => remote::resume(args).await,

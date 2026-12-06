@@ -29,6 +29,7 @@ fn task(id: i64, state: TaskState, received: u64, size: Option<u64>) -> TaskInfo
         finished_at: None,
         has_headers: false,
         scan: None,
+        source: None,
     }
 }
 

@@ -72,6 +72,41 @@ request). The verdict (`clean`, `threat` with the threat's name, or `error`) is 
 a flagged file stays where it is, and quarantining it is done in oysterAV. If oysterAV is busy with another job, hauler
 asks again a few times.
 
+### Downloads from other apps (hand-off)
+
+Apps hand hauler their downloads instead of fetching them themselves, so every download is in one list, with
+hauler's resume, speed limits and scans:
+
+```sh
+hauler fetch <url> --to ~/.local/share/app/core.so --from romforge [--checksum sha256:<hex>] [-H 'Name: value'] [--json]
+```
+
+The file ends up at exactly `--to` (an older file there is replaced). Hand-offs run in a lane of their own beside
+`max_active` (up to 4 at once), so an app never waits behind a big download, and hauler's list shows which app each
+came from. Exit codes: 0 the file is there; 1 it failed (it stays in hauler's list); 2 not taken (hauler isn't running
+or hand-off is off for that source), so the app downloads it itself; 3 removed in hauler, so the app should give up.
+Stopping `fetch` removes the download and its partial file, unless `--keep`. `--json` prints `added`, `progress`
+(about once a second), then `done`, `failed`, `cancelled` or `not_taken` as JSON lines.
+
+What you see is a setting for each kind of source: `handoff_apps` (default `headless`), `handoff_browser` (`headless`)
+and `handoff_system` (`off`; Bindle turns it on for pacman and makepkg). Each is `off` (the source downloads by
+itself), `headless` (quietly, in the list, the Downloads island and a notification), `window` (and the hauler window
+opens) or, for the browser only, `ask`. They are in the window's Settings, the uQ Settings page and
+`hauler config set handoff_apps window`.
+
+`hauler curl` is curl for saving files: put it where a tool runs curl (pacman's `XferCommand`, makepkg's
+`DLAGENTS`, scripts) and a plain download of one http(s) URL into a file goes through hauler, under the source
+`--hauler-from NAME` (or `$HAULER_FROM`) names. Anything else (output to stdout, several URLs, uploads, other methods,
+`-k`, options hauler doesn't know), and anything hauler doesn't take (no daemon, hand-off off), runs the real curl with
+the arguments untouched, so it is always safe in curl's place. Run as root with no daemon of its own (pacman), the
+engine downloads in that process. It answers with curl's codes: 0, 22 for a failed download, 42 for one removed in
+hauler. Bindle's switch sets it up for pacman and makepkg; `/usr/bin/curl` itself is never replaced.
+
+```sh
+XferCommand = /usr/bin/hauler curl --hauler-from pacman -L -C - -f -o %o %u
+DLAGENTS=('https::/usr/bin/hauler curl --hauler-from makepkg -qgb "" -fLC - --retry 3 --retry-delay 3 -o %o %u' ...)
+```
+
 Standalone, without the daemon:
 
 ```sh

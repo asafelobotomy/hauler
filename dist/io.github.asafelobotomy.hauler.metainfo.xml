@@ -29,6 +29,9 @@
   <project_license>GPL-3.0-or-later</project_license>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.3.0" date="2026-12-06">
+      <description><p>Hauler can take every download on the system. Apps hand downloads over with hauler fetch, hauler curl is a curl-compatible front end that sends file downloads to Hauler and everything else to the real curl, and pacman and makepkg can download through it. A new setting chooses, for apps, the browser and the system, whether hand-offs run headless, open the window, or are not taken. Downloads show which app sent them, and hand-offs run beside the normal queue.</p></description>
+    </release>
     <release version="0.2.10" date="2026-12-06">
       <description><p>Hauler has its own tray icon, a hand truck hauling a stack of downloads, drawn in the theme's text colour, and its tray menu starts with Open Hauler.</p></description>
     </release>
