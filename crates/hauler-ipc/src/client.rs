@@ -146,6 +146,10 @@ impl Client {
         self.call(method::RELINK, crate::RelinkParams { id, url: url.to_owned() }).await
     }
 
+    pub async fn login(&mut self, params: &crate::LoginParams) -> Result<TaskInfo, ClientError> {
+        self.call(method::LOGIN, params).await
+    }
+
     pub async fn forget_headers(&mut self) -> Result<u32, ClientError> {
         self.call(method::FORGET_HEADERS, Value::Null).await
     }

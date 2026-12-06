@@ -11,6 +11,7 @@ mod fetch;
 mod get;
 mod json;
 mod native_host;
+mod password;
 mod queue;
 mod remote;
 mod scan;
@@ -47,6 +48,7 @@ enum Command {
     Clear(tidy::ClearArgs),
     ForgetHeaders(queue::ForgetArgs),
     Relink(remote::RelinkArgs),
+    Login(remote::LoginArgs),
     Limit(remote::LimitArgs),
     Priority(remote::PriorityArgs),
     /// Follow downloads live.
@@ -110,6 +112,7 @@ async fn main() -> anyhow::Result<ExitCode> {
         Command::Clear(args) => tidy::clear(args).await,
         Command::ForgetHeaders(args) => queue::forget_headers(args).await,
         Command::Relink(args) => remote::relink(args).await,
+        Command::Login(args) => remote::login(args).await,
         Command::Limit(args) => remote::limit(args).await,
         Command::Priority(args) => remote::priority(args).await,
         Command::Watch => remote::watch().await,

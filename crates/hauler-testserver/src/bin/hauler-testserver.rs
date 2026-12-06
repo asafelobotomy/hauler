@@ -23,6 +23,9 @@ struct Args {
     /// "too many requests" page.
     #[arg(long)]
     max_streams: Option<u64>,
+    /// Answer 401 unless the request carries this Authorization value (e.g. "Basic dTpw").
+    #[arg(long)]
+    authorization: Option<String>,
 }
 
 #[tokio::main]
@@ -36,6 +39,7 @@ async fn main() -> std::io::Result<()> {
         filename: None,
         redirect_to: None,
         max_streams: args.max_streams,
+        authorization: args.authorization,
     };
     let server = spawn_on(args.listen, config).await?;
     println!("serving {}", server.url());

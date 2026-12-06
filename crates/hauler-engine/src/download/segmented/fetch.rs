@@ -14,8 +14,10 @@ use super::{FetchEnd, Shared, WorkerStat};
 use crate::error::{Error, Result};
 use crate::probe;
 
-/// Stream one ranged request for segment `seg`, starting where it left off.
-pub(super) async fn fetch(id: usize, seg: usize, shared: &Shared) -> Result<FetchEnd> {
+/// Stream one ranged request for segment `seg`, starting where it left off. Workers spread
+/// over the addresses, and each retry moves on to the next one.
+pub(super) async fn fetch(id: usize, seg: usize, shared: &Shared, attempt: usize) -> Result<FetchEnd> {
+    let src = &shared.sources[(id + attempt) % shared.sources.len()];
     let stat = &shared.workers[id];
     let (pos, end) = {
         let plan = shared.plan.lock().unwrap();
@@ -28,10 +30,10 @@ pub(super) async fn fetch(id: usize, seg: usize, shared: &Shared) -> Result<Fetc
 
     let mut req = shared
         .client
-        .get(&shared.url)
-        .headers(shared.opts.headers.clone())
+        .get(&src.url)
+        .headers(src.headers.clone())
         .header(header::RANGE, format!("bytes={}-{}", pos, end - 1));
-    if let Some(v) = &shared.validator {
+    if let Some(v) = &src.validator {
         req = req.header(header::IF_RANGE, v);
     }
     let stall = shared.opts.stall_timeout;
@@ -41,7 +43,7 @@ pub(super) async fn fetch(id: usize, seg: usize, shared: &Shared) -> Result<Fetc
     };
     // Segment requests go straight to the probed URL, so any redirect means
     // the server sent us away (often to an HTML "too many requests" page).
-    if resp.url().as_str() != shared.url {
+    if resp.url().as_str() != src.url {
         return Err(Error::Refused(resp.url().to_string()));
     }
     match resp.status() {

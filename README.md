@@ -42,6 +42,8 @@ hauler limit 1M --id 3                            # cap one download
 hauler priority 3 10                              # higher runs first
 hauler relink 3 <new-url>                         # a fresh link for an expired one; what was downloaded is kept
 hauler add --again <url>                          # download an address again although its file is already here
+hauler add <url> --mirror <url2> --mirror <url3>  # other links to the same file share the segments
+echo "$PASS" | hauler login 3 -u me --remember     # the login a site asked for (401); --remember keeps it in the keyring
 hauler config --max-active 5 --dir ~/Downloads --pause-on-metered false
 hauler status
 ```
@@ -75,6 +77,15 @@ Download manager settings:
   `quiet_limit`, or, at 0, what you add waits until they end. Downloads apps hand over still run.
 - Adding an address whose earlier download is finished and still on disk is refused (`hauler add --again` repeats it);
   the browser's hand-off of such an address is answered with the download already there.
+- `extract` (off): zip, 7z, rar and tar files you add are unpacked with `bsdtar` into a folder beside them once they
+  finish, after oysterAV's scan when that is on (a flagged file is never unpacked). The archive stays.
+- `when_done` (`suspend` or `poweroff`, empty for nothing): a minute after the last download finishes, with a
+  notification first, hauler runs `systemctl suspend` or `poweroff` once and clears the setting. A download added
+  meanwhile, or changing the setting, stops it.
+- Mirrors are probed when the download starts; each one that serves the same size (and ETag, where both send one) with
+  ranges gets segments, and a retry moves to the next address. Cookies and logins go only to their own origin.
+- A server that answers 401 marks the download "needs a login". `hauler login` or Log In in the window gives it, and
+  with remember it is kept with `secret-tool` (libsecret) for that host and used by itself next time.
 - A relinked download keeps its bytes when the new address serves a file of the same size and, where both have one,
   the same ETag; otherwise it fails with "a different file" and the bytes stay for another try.
 

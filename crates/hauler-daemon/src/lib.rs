@@ -9,7 +9,9 @@ use tracing::info;
 
 pub mod bus;
 mod desktop;
+mod keyring;
 pub mod manager;
+mod notice;
 mod rpc;
 mod scan;
 mod socket;

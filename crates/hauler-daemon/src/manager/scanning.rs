@@ -9,17 +9,6 @@ use tracing::info;
 use super::{Manager, now};
 
 impl Manager {
-    /// After a download ended: scan its file when `scan_downloads` is on and it completed.
-    pub(super) fn scan_if_enabled(self: &Arc<Self>, id: TaskId) {
-        let wanted = {
-            let inner = self.inner.lock().unwrap();
-            inner.settings.scan_downloads && inner.tasks.get(&id).is_some_and(|e| e.info.state == TaskState::Completed)
-        };
-        if wanted {
-            let _ = self.scan(id);
-        }
-    }
-
     /// Scan a completed download's file now; answers the task, marked as being scanned. The answer
     /// arrives as a task update. A scan already under way is left to finish.
     pub fn scan(self: &Arc<Self>, id: TaskId) -> Result<TaskInfo, RpcError> {
@@ -52,10 +41,17 @@ impl Manager {
     }
 
     /// Keep what oysterAV said, unless the download is gone or a newer scan has started.
-    pub(super) fn finish_scan(&self, id: TaskId, report: ScanReport) {
+    /// A clean file is unpacked next, when that is on.
+    pub(super) fn finish_scan(self: &Arc<Self>, id: TaskId, report: ScanReport) {
         let mut inner = self.inner.lock().unwrap();
+        let extract = inner.settings.extract;
         let Some(entry) = inner.tasks.get_mut(&id) else { return };
+        let unpack = report.state == ScanState::Clean && extract && !super::in_handoff_lane(&entry.info);
         entry.info.scan = Some(report);
         self.changed(&inner, id);
+        drop(inner);
+        if unpack {
+            self.extract(id);
+        }
     }
 }

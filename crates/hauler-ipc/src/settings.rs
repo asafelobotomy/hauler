@@ -92,6 +92,14 @@ pub struct Settings {
     /// end (hand-offs from apps still run).
     #[serde(default)]
     pub quiet_limit: u64,
+    /// Unpack each finished archive you add (zip, 7z, rar, tar.*) into a folder beside it, after
+    /// oysterAV's scan when that is on. The archive stays.
+    #[serde(default)]
+    pub extract: bool,
+    /// Once, when every download has finished: empty, `suspend` or `poweroff`. Cleared when it
+    /// runs.
+    #[serde(default)]
+    pub when_done: String,
 }
 
 /// Minutes after midnight for each end of `HH:MM-HH:MM`; `None` for anything else.
@@ -144,6 +152,8 @@ pub struct SettingsPatch {
     pub categories: Option<bool>,
     pub quiet_hours: Option<String>,
     pub quiet_limit: Option<u64>,
+    pub extract: Option<bool>,
+    pub when_done: Option<String>,
 }
 
 #[cfg(test)]

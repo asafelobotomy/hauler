@@ -20,6 +20,9 @@ fn task(id: i64, state: TaskState, finished_days_ago: Option<i64>, url: &str, he
         has_headers: headers,
         scan: None,
         source: None,
+        mirrors: Vec::new(),
+        extracted: None,
+        needs_login: false,
     }
 }
 
@@ -62,6 +65,8 @@ fn the_schema_covers_every_setting_the_daemon_has() {
         categories: true,
         quiet_hours: String::new(),
         quiet_limit: 0,
+        extract: false,
+        when_done: String::new(),
     };
     let shown = values(&s);
     let mut keys: Vec<_> = shown.as_object().unwrap().keys().cloned().collect();

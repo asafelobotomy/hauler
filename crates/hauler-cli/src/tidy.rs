@@ -218,6 +218,9 @@ pub(crate) mod tests {
             has_headers: false,
             scan: None,
             source: None,
+            mirrors: Vec::new(),
+            extracted: None,
+            needs_login: false,
         }
     }
 

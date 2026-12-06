@@ -8,7 +8,7 @@ var MAX_TEXT = 300;
 var WORKING = "Working…";
 var APP_ID = "hauler.desktop";
 
-var SETTING_KEYS = "^(max_active|connections|global_limit|download_dir|pause_on_metered|history_days|scrub_headers|https_only|min_free|scan_downloads|handoff_apps|handoff_browser|handoff_system|proxy|categories|quiet_hours|quiet_limit)$";
+var SETTING_KEYS = "^(max_active|connections|global_limit|download_dir|pause_on_metered|history_days|scrub_headers|https_only|min_free|scan_downloads|handoff_apps|handoff_browser|handoff_system|proxy|categories|quiet_hours|quiet_limit|extract|when_done)$";
 var ID = "^[1-9][0-9]{0,17}$";
 var STATE = "^(finished|completed|failed)$";
 var URL_PATTERN = "^https?://[^\\x00-\\x20\\x7f]{1,1000}$";
@@ -38,6 +38,8 @@ var PREFS = [
     { key: "connections", label: "Connections per download", kind: "int", min: 1, max: 32, help: "Used when a download doesn't say. More is faster on slow servers, and some refuse many." },
     { key: "global_limit", label: "Speed limit for all downloads", kind: "size", min: 0, max: 0, help: "Shared by every download, like 2M for 2 MiB a second. 0 means no limit." },
     { key: "categories", label: "Sort by type", kind: "bool", help: "Videos, music, pictures and documents you add go to your Videos, Music, Pictures and Documents folders. Everything else, and what apps hand over, goes to the download folder." },
+    { key: "extract", label: "Unpack archives", kind: "bool", help: "Zip, 7z, rar and tar files you add are unpacked into a folder beside them once they finish, after oysterAV's scan when that is on. The archive stays." },
+    { key: "when_done", label: "When all downloads finish", kind: "choice", choices: "when_done", help: "Once only: a minute after the last download finishes, with a notification first. It turns itself back to Nothing." },
     { key: "quiet_hours", label: "Quiet hours", kind: "text", pattern: "^(|([01][0-9]|2[0-3]):[0-5][0-9]-([01][0-9]|2[0-3]):[0-5][0-9])$", hint: "Use two times like 23:00-07:00, or leave it empty for none.", help: "During these hours the quiet speed limit applies. Leave it empty for none." },
     { key: "quiet_limit", label: "Quiet hours speed", kind: "size", min: 0, max: 0, help: "Like 500K. 0 holds what you add until quiet hours end; downloads apps hand over still run." },
     { key: "proxy", label: "Proxy", kind: "text", pattern: "^(|none|(https?|socks5h?)://[^\\x00-\\x20\\x7f]{1,500})$", hint: "Use an address like socks5://127.0.0.1:9050 or http://proxy:3128, none, or leave it empty.", help: "Empty follows the system's proxy. none goes direct. socks5h:// also sends name lookups through the proxy." },
@@ -52,6 +54,8 @@ var HANDOFF_NAMES = ["Off", "In the background", "In the background, and open Ha
 
 /// The modes a choice row offers: {keys, names}.
 function handoffChoices(which) {
+    if (which === "when_done")
+        return { keys: ["none", "suspend", "poweroff"], names: ["Nothing", "Suspend the computer", "Power off the computer"] };
     var n = which === "browser" ? 4 : 3;
     return { keys: HANDOFF_KEYS.slice(0, n), names: HANDOFF_NAMES.slice(0, n) };
 }

@@ -14,6 +14,7 @@ fn main() {
         QmlFile::from("qml/SegmentMap.qml"),
         QmlFile::from("qml/SpeedGraph.qml"),
         QmlFile::from("qml/DetailsDialog.qml"),
+        QmlFile::from("qml/LoginDialog.qml"),
         QmlFile::from("qml/AddDialog.qml"),
         QmlFile::from("qml/SettingsPage.qml"),
         QmlFile::from("qml/HandoffBox.qml"),

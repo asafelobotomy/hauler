@@ -201,6 +201,9 @@ mod tests {
             has_headers: false,
             scan: None,
             source: None,
+            mirrors: Vec::new(),
+            extracted: None,
+            needs_login: false,
         };
         let dirs = folders(std::slice::from_ref(&task), "/not/a/folder");
         assert_eq!(dirs.len(), 1, "a missing folder is skipped");

@@ -29,6 +29,9 @@
   <project_license>GPL-3.0-or-later</project_license>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.5.0" date="2026-12-06">
+      <description><p>Mirrors: give other links to the same file and Hauler spreads the download across the ones that serve it. Finished zip, 7z, rar and tar files can be unpacked beside them, after the oysterAV scan. A site that asks for a login gets a Log In button, and the login can be kept in the keyring. Hauler can suspend or power off the computer once, when every download has finished.</p></description>
+    </release>
     <release version="0.4.0" date="2026-12-06">
       <description><p>Download manager essentials. A proxy setting (http, https or SOCKS5) for every download. What you add is sorted into Videos, Music, Pictures and Documents by type. An address already downloaded is not downloaded twice unless you ask. A download whose link expired takes a new address and keeps what it had (New Address in its details, or hauler relink). Quiet hours slow or hold downloads at set times, while downloads from apps still run.</p></description>
     </release>

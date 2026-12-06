@@ -55,6 +55,8 @@ pub struct Config {
     /// At most this many responses stream at once; further requests for the
     /// file get a 302 to `/busy.html`, a small HTML page.
     pub max_streams: Option<u64>,
+    /// Answer 401 unless the request carries exactly this `Authorization` value.
+    pub authorization: Option<String>,
 }
 
 impl Default for Config {
@@ -67,6 +69,7 @@ impl Default for Config {
             filename: None,
             redirect_to: None,
             max_streams: None,
+            authorization: None,
         }
     }
 }
@@ -145,6 +148,16 @@ async fn handle(
     let n = stats.requests.fetch_add(1, Ordering::SeqCst) + 1;
     if req.headers().contains_key(header::COOKIE) {
         stats.cookie_requests.fetch_add(1, Ordering::SeqCst);
+    }
+    if let Some(want) = &config.authorization
+        && req.headers().get(header::AUTHORIZATION).and_then(|v| v.to_str().ok()) != Some(want.as_str())
+    {
+        let resp = Response::builder()
+            .status(StatusCode::UNAUTHORIZED)
+            .header(header::WWW_AUTHENTICATE, "Basic realm=\"test\"")
+            .body(Empty::new().boxed())
+            .unwrap();
+        return Ok(resp);
     }
     if let Some(to) = &config.redirect_to {
         let resp = Response::builder()
