@@ -69,6 +69,9 @@ pub mod qobject {
         fn icon_for_file(self: &Backend, name: &QString) -> QString;
         #[qinvokable]
         fn copy_text(self: &Backend, text: &QString);
+        /// A file URL of Hauler's tray mark drawn in `colour` (`#rrggbb`), or "".
+        #[qinvokable]
+        fn tray_icon(self: &Backend, colour: &QString) -> QString;
 
         /// The full task list, after (re)connecting.
         #[qsignal]
@@ -215,6 +218,10 @@ impl Backend {
 
     fn copy_text(&self, text: &QString) {
         crate::app::ffi::hauler_copy_text(&text.to_string());
+    }
+
+    fn tray_icon(&self, colour: &QString) -> QString {
+        QString::from(&crate::tray::icon_url(&colour.to_string()))
     }
 }
 
