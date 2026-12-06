@@ -12,6 +12,9 @@ impl Manager {
     /// Scan a completed download's file now; answers the task, marked as being scanned. The answer
     /// arrives as a task update. A scan already under way is left to finish.
     pub fn scan(self: &Arc<Self>, id: TaskId) -> Result<TaskInfo, RpcError> {
+        if super::is_tracked(id) {
+            return Err(self.refuse_tracked(id));
+        }
         let (info, path) = {
             let mut inner = self.inner.lock().unwrap();
             let entry = inner.tasks.get_mut(&id).ok_or_else(|| RpcError::not_found(id))?;

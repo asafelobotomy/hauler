@@ -9,10 +9,14 @@ Kirigami.Dialog {
 
     required property TaskModel model
     required property var backend
-    property int taskId: -1
-    readonly property int row: taskId >= 0 && model.count >= 0 ? model.indexOfId(taskId) + model.changes * 0 : -1
+    // 0 when closed: hauler's own downloads have ids from 1, tracked ones (another program
+    // fetches them) negative ids.
+    property int taskId: 0
+    readonly property int row: taskId !== 0 && model.count >= 0 ? model.indexOfId(taskId) + model.changes * 0 : -1
     readonly property var task: row >= 0 ? model.get(row) : null
     readonly property bool running: task !== null && task.status === "running"
+    // Another program fetches it (uQbit's torrents, yt-dlp, git): hauler only lists it.
+    readonly property bool tracked: task !== null && task.via !== ""
     readonly property real fraction: task && task.size > 0 ? Math.min(1, task.received / task.size) : 0
     // Two stat tiles a row in a narrow window. Not the dialog's own width:
     // its scroll bar comes and goes with the height that this changes.
@@ -36,7 +40,7 @@ Kirigami.Dialog {
     standardButtons: QQC2.Dialog.Close
     padding: Kirigami.Units.largeSpacing
 
-    onClosed: taskId = -1
+    onClosed: taskId = 0
 
     Connections {
         target: dialog.backend
@@ -171,7 +175,7 @@ Kirigami.Dialog {
                 onClicked: Qt.openUrlExternally(Fmt.fileUrl(dialog.task.extracted))
             }
             ActionButton {
-                visible: dialog.task !== null && ["paused", "failed", "queued", "waiting"].includes(dialog.task.status)
+                visible: dialog.task !== null && !dialog.tracked && ["paused", "failed", "queued", "waiting"].includes(dialog.task.status)
                 icon.name: "edit-link"
                 text: qsTr("New Address…")
                 onClicked: {
@@ -219,6 +223,11 @@ Kirigami.Dialog {
                 value: dialog.task ? Fmt.bytes(dialog.task.received) : ""
             }
             StatTile {
+                caption: dialog.tracked ? qsTr("Fetched by") : qsTr("Connections")
+                value: dialog.tracked ? dialog.task.via : dialog.running ? dialog.task.connections : "–"
+            }
+            StatTile {
+                visible: false
                 caption: qsTr("Connections")
                 value: dialog.running ? dialog.task.connections : "–"
             }
@@ -245,7 +254,7 @@ Kirigami.Dialog {
             id: map
 
             Layout.fillWidth: true
-            visible: dialog.task !== null && dialog.task.size > 0
+            visible: dialog.task !== null && dialog.task.size > 0 && !dialog.tracked
         }
 
         // The map's legend, and how many pieces the file is in.
@@ -323,13 +332,23 @@ Kirigami.Dialog {
                 text: !dialog.task ? "" : dialog.task.size >= 0 ? Fmt.bytes(dialog.task.size) : qsTr("Unknown")
             }
             QQC2.Label {
+                visible: !dialog.tracked
                 Kirigami.FormData.label: qsTr("Resumable:")
                 Layout.fillWidth: true
                 Layout.maximumWidth: Kirigami.Units.gridUnit * 22
                 text: dialog.task && dialog.task.resumable ? qsTr("Yes") : qsTr("No, the server does not support it")
                 elide: Text.ElideRight
             }
+            QQC2.Label {
+                Kirigami.FormData.label: qsTr("Fetched by:")
+                visible: dialog.tracked
+                Layout.fillWidth: true
+                Layout.maximumWidth: Kirigami.Units.gridUnit * 22
+                text: dialog.tracked ? qsTr("%1, for %2. Pause, resume and remove are passed to %2.").arg(dialog.task.via).arg(Fmt.appName(dialog.task.source)) : ""
+                wrapMode: Text.WordWrap
+            }
             QQC2.SpinBox {
+                visible: !dialog.tracked
                 Kirigami.FormData.label: qsTr("Speed limit:")
                 from: 0
                 to: 100000
@@ -341,6 +360,7 @@ Kirigami.Dialog {
                 onValueModified: dialog.backend.setLimit(dialog.taskId, value * 1024)
             }
             QQC2.SpinBox {
+                visible: !dialog.tracked
                 Kirigami.FormData.label: qsTr("Priority:")
                 from: -10
                 to: 10

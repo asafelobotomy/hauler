@@ -138,6 +138,11 @@ pub struct TaskInfo {
     /// The server asked for a user name and password (401); `login` gives them.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub needs_login: bool,
+    /// Another program fetches this one (`qbittorrent`, `yt-dlp`, `git`) and its app reports
+    /// progress to hauler (`track`); hauler only lists it and passes pause, resume and cancel
+    /// back. Tracked downloads have negative ids and are not kept across daemon restarts.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub via: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -286,6 +291,60 @@ pub struct PriorityParams {
     pub priority: i32,
 }
 
+/// An app registers a download that another program fetches (see [`TaskInfo::via`]).
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct TrackParams {
+    /// The app reporting it (`uqbit`, `av-morning-star`, `kyko`).
+    pub source: String,
+    /// The program doing the fetching (`qbittorrent`, `yt-dlp`, `git`).
+    pub via: String,
+    /// What is fetched: a magnet, a page address, a repository.
+    pub url: String,
+    /// Where it lands.
+    pub dir: String,
+    #[serde(default)]
+    pub name: Option<String>,
+    #[serde(default)]
+    pub size: Option<u64>,
+    /// The app's own id for it (a torrent hash); tracking the same key again returns the
+    /// same download.
+    #[serde(default)]
+    pub key: Option<String>,
+}
+
+/// Progress from the app for a tracked download. Fields left out keep their value.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct TrackUpdate {
+    pub id: TaskId,
+    pub state: TaskState,
+    #[serde(default)]
+    pub received: Option<u64>,
+    #[serde(default)]
+    pub size: Option<u64>,
+    #[serde(default)]
+    pub speed: Option<u64>,
+    #[serde(default)]
+    pub name: Option<String>,
+    #[serde(default)]
+    pub error: Option<String>,
+}
+
+/// What someone asked for in hauler about a tracked download; the app carries it out.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TrackAction {
+    Pause,
+    Resume,
+    Cancel,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct TrackReply {
+    /// Given once; none when nothing was asked since the last update.
+    #[serde(default)]
+    pub action: Option<TrackAction>,
+}
+
 /// Method names.
 pub mod method {
     pub const ADD: &str = "add";
@@ -311,6 +370,10 @@ pub mod method {
     /// Answer a server's request for a login (`LoginParams`) and carry on.
     pub const LOGIN: &str = "login";
     /// After the reply, the connection carries `event` notifications only.
+    /// Tracked downloads ([`super::TrackParams`], [`super::TrackUpdate`], [`super::IdParams`]).
+    pub const TRACK: &str = "track";
+    pub const TRACK_UPDATE: &str = "track_update";
+    pub const UNTRACK: &str = "untrack";
     pub const SUBSCRIBE: &str = "subscribe";
     pub const EVENT: &str = "event";
 }

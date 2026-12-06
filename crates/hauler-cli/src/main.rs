@@ -17,6 +17,7 @@ mod remote;
 mod scan;
 mod storage;
 mod tidy;
+mod track;
 
 /// Fast, resumable downloads over parallel connections.
 #[derive(Parser)]
@@ -31,6 +32,7 @@ enum Command {
     Get(get::GetArgs),
     Add(remote::AddArgs),
     Fetch(fetch::FetchArgs),
+    Track(track::TrackArgs),
     /// curl, for saving files: a plain download goes through hauler, anything else to curl.
     #[command(disable_help_flag = true)]
     Curl {
@@ -102,6 +104,7 @@ async fn main() -> anyhow::Result<ExitCode> {
         Command::Get(args) => get::run(args).await,
         Command::Add(args) => remote::add(args).await,
         Command::Fetch(args) => fetch::run(args).await,
+        Command::Track(args) => track::run(args).await,
         Command::Curl { args } => curl::run(args).await,
         Command::Browser(args) => browser::run(args),
         Command::NativeHost { .. } => native_host::run().await,

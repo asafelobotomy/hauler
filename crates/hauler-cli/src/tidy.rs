@@ -16,7 +16,7 @@ use crate::remote::connect;
 /// Remove downloads from the list.
 #[derive(Args)]
 pub struct RemoveArgs {
-    #[arg(required = true)]
+    #[arg(required = true, allow_negative_numbers = true)]
     ids: Vec<TaskId>,
     /// Also delete the downloaded and partial files.
     #[arg(long)]
@@ -101,6 +101,10 @@ pub async fn clear(args: ClearArgs) -> anyhow::Result<ExitCode> {
 /// The files the daemon deletes with a removed download, and their sizes:
 /// the finished file, or an unfinished download's own `.part` and `.hauler`.
 fn doomed_files(task: &TaskInfo) -> Vec<(PathBuf, u64)> {
+    // Another program's files (a tracked download) are never deleted from hauler.
+    if task.via.is_some() {
+        return Vec::new();
+    }
     let suffixes: &[&str] = match task.state {
         TaskState::Completed => &[""],
         _ if task.resumable.is_some() => &[".part", ".hauler"],
@@ -221,6 +225,7 @@ pub(crate) mod tests {
             mirrors: Vec::new(),
             extracted: None,
             needs_login: false,
+            via: None,
         }
     }
 

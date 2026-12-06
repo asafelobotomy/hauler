@@ -26,6 +26,8 @@ pub use ops::check_url;
 mod scanning;
 mod schedule;
 mod settings;
+mod tracked;
+pub use tracked::is_tracked;
 #[cfg(test)]
 mod tests;
 
@@ -72,6 +74,11 @@ struct Inner {
     quiet: bool,
     /// The "when done" countdown, while it runs.
     when_done: Option<CancellationToken>,
+    /// Downloads other programs fetch (negative ids).
+    tracked: BTreeMap<TaskId, tracked::Tracked>,
+    next_tracked: TaskId,
+    /// Tracked downloads removed while running: their app hears this once.
+    dropped: std::collections::HashMap<TaskId, hauler_ipc::TrackAction>,
 }
 
 impl Inner {
@@ -193,6 +200,9 @@ impl Manager {
                 ticks: 0,
                 quiet: false,
                 when_done: None,
+                tracked: BTreeMap::new(),
+                next_tracked: 0,
+                dropped: Default::default(),
             }),
             store,
             client: Mutex::new(client),
