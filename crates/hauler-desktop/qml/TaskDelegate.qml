@@ -21,6 +21,7 @@ QQC2.ItemDelegate {
     required property bool resumable
     required property string error
     required property string source
+    required property string via
     required property string scanState
     required property string scanDetail
 
@@ -65,7 +66,7 @@ QQC2.ItemDelegate {
             parts.push(Fmt.speed(speed));
             if (size > 0)
                 parts.push(qsTr("%1 left").arg(Fmt.eta((size - received) / speed)));
-            if (wide)
+            if (wide && via === "")
                 parts.push(connections === 1 ? qsTr("1 connection") : qsTr("%1 connections").arg(connections));
             break;
         case "queued":
@@ -91,7 +92,9 @@ QQC2.ItemDelegate {
             break;
         }
         // Which app handed it over, so its downloads can be told from yours.
-        if (source !== "" && !compact)
+        if (via !== "" && !compact)
+            parts.push(qsTr("%1 via %2").arg(Fmt.appName(source)).arg(via));
+        else if (source !== "" && !compact)
             parts.push(source === "browser" ? qsTr("from the browser") : qsTr("from %1").arg(Fmt.appName(source)));
         return parts.join(" · ");
     }
@@ -152,7 +155,7 @@ QQC2.ItemDelegate {
 
         icon.name: "security-medium"
         text: item.scanState === "" ? qsTr("Scan with oysterAV") : qsTr("Scan Again")
-        visible: item.status === "completed" && item.scanState !== "scanning"
+        visible: item.status === "completed" && item.scanState !== "scanning" && item.via === ""
         onTriggered: item.backend.scan(item.taskId)
     }
     Kirigami.Action {
@@ -364,11 +367,19 @@ QQC2.ItemDelegate {
             }
         }
 
-        QQC2.CheckBox {
-            id: deleteFiles
+        ColumnLayout {
+            QQC2.Label {
+                visible: item.via !== ""
+                text: item.status === "completed" || item.status === "failed" ? qsTr("Its files stay where %1 put them.").arg(Fmt.appName(item.source))
+                    : qsTr("%1 stops it; its files stay.").arg(Fmt.appName(item.source))
+            }
+            QQC2.CheckBox {
+                id: deleteFiles
 
-            text: item.status === "completed" ? qsTr("Also delete the downloaded file") : qsTr("Also delete the partial file")
-            checked: item.status !== "completed"
+                visible: item.via === ""
+                text: item.status === "completed" ? qsTr("Also delete the downloaded file") : qsTr("Also delete the partial file")
+                checked: item.status !== "completed"
+            }
         }
     }
 }

@@ -33,6 +33,7 @@ fn task(id: i64, state: TaskState, received: u64, size: Option<u64>) -> TaskInfo
         mirrors: Vec::new(),
         extracted: None,
         needs_login: false,
+        via: None,
     }
 }
 

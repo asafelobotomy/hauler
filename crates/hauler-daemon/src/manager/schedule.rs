@@ -275,6 +275,7 @@ impl Manager {
     }
 
     fn tick(&self) {
+        self.check_silent();
         let mut inner = self.inner.lock().unwrap();
         inner.ticks += 1;
         let save = inner.ticks.is_multiple_of(SAVE_EVERY_TICKS);

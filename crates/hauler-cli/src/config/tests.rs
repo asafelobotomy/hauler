@@ -23,6 +23,7 @@ fn task(id: i64, state: TaskState, finished_days_ago: Option<i64>, url: &str, he
         mirrors: Vec::new(),
         extracted: None,
         needs_login: false,
+        via: None,
     }
 }
 

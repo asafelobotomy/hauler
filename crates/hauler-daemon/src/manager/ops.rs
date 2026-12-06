@@ -7,11 +7,12 @@ use hauler_engine::header::{HeaderName, HeaderValue};
 use hauler_engine::{self as engine, Checksum};
 use hauler_ipc::{
     AddParams, Event, Handoff, RpcError, Segment, SegmentMap, Settings, Status, TaskId, TaskInfo, TaskState,
+    TrackAction,
 };
 use tracing::info;
 
 use super::extras::category_dir;
-use super::{Entry, Manager, internal, is_plain_name, now, stop};
+use super::{Entry, Manager, internal, is_plain_name, is_tracked, now, stop};
 use crate::store::TaskSpec;
 
 /// The URL check every way of adding a download goes through (the RPC `add`
@@ -115,6 +116,7 @@ impl Manager {
             mirrors: mirrors.clone(),
             extracted: None,
             needs_login: false,
+            via: None,
         };
         let spec = TaskSpec {
             filename: info.name.clone(),
@@ -133,15 +135,22 @@ impl Manager {
     }
 
     pub fn list(&self) -> Vec<TaskInfo> {
-        self.inner.lock().unwrap().tasks.values().map(|e| e.info.clone()).collect()
+        let inner = self.inner.lock().unwrap();
+        inner.tasks.values().map(|e| e.info.clone()).chain(inner.tracked_infos().cloned()).collect()
     }
 
     pub fn get(&self, id: TaskId) -> Result<TaskInfo, RpcError> {
+        if is_tracked(id) {
+            return self.get_tracked(id);
+        }
         let inner = self.inner.lock().unwrap();
         inner.tasks.get(&id).map(|e| e.info.clone()).ok_or_else(|| RpcError::not_found(id))
     }
 
     pub fn pause(&self, id: TaskId) -> Result<TaskInfo, RpcError> {
+        if is_tracked(id) {
+            return self.ask_tracked(id, TrackAction::Pause);
+        }
         let mut inner = self.inner.lock().unwrap();
         let entry = inner.tasks.get_mut(&id).ok_or_else(|| RpcError::not_found(id))?;
         match entry.info.state {
@@ -157,6 +166,9 @@ impl Manager {
     }
 
     pub fn resume(&self, id: TaskId) -> Result<TaskInfo, RpcError> {
+        if is_tracked(id) {
+            return self.ask_tracked(id, TrackAction::Resume);
+        }
         let mut inner = self.inner.lock().unwrap();
         let entry = inner.tasks.get_mut(&id).ok_or_else(|| RpcError::not_found(id))?;
         match entry.info.state {
@@ -184,6 +196,10 @@ impl Manager {
     }
 
     pub async fn remove(&self, id: TaskId, delete_files: bool) -> Result<(), RpcError> {
+        // Another program's files are its own business: never deleted from here.
+        if is_tracked(id) {
+            return self.remove_tracked(id);
+        }
         let (entry, handle) = {
             let mut inner = self.inner.lock().unwrap();
             let mut entry = inner.tasks.remove(&id).ok_or_else(|| RpcError::not_found(id))?;
@@ -222,6 +238,9 @@ impl Manager {
     }
 
     pub fn set_limit(&self, id: TaskId, bytes_per_sec: u64) -> Result<TaskInfo, RpcError> {
+        if is_tracked(id) {
+            return Err(self.refuse_tracked(id));
+        }
         let mut inner = self.inner.lock().unwrap();
         let entry = inner.tasks.get_mut(&id).ok_or_else(|| RpcError::not_found(id))?;
         entry.limiter.set_rate(bytes_per_sec);
@@ -232,6 +251,9 @@ impl Manager {
     }
 
     pub fn set_priority(&self, id: TaskId, priority: i32) -> Result<TaskInfo, RpcError> {
+        if is_tracked(id) {
+            return Err(self.refuse_tracked(id));
+        }
         let mut inner = self.inner.lock().unwrap();
         let entry = inner.tasks.get_mut(&id).ok_or_else(|| RpcError::not_found(id))?;
         entry.info.priority = priority;
@@ -246,7 +268,8 @@ impl Manager {
         let ids: Vec<_> = {
             let inner = self.inner.lock().unwrap();
             let active = [TaskState::Running, TaskState::Queued, TaskState::Waiting];
-            inner.tasks.values().filter(|e| active.contains(&e.info.state)).map(|e| e.info.id).collect()
+            let infos = inner.tasks.values().map(|e| &e.info).chain(inner.tracked_infos());
+            infos.filter(|i| active.contains(&i.state)).map(|i| i.id).collect()
         };
         ids.into_iter().filter(|&id| self.pause(id).is_ok()).count() as u32
     }
@@ -255,7 +278,8 @@ impl Manager {
         let ids: Vec<_> = {
             let inner = self.inner.lock().unwrap();
             let stopped = [TaskState::Paused, TaskState::Failed];
-            inner.tasks.values().filter(|e| stopped.contains(&e.info.state)).map(|e| e.info.id).collect()
+            let infos = inner.tasks.values().map(|e| &e.info).chain(inner.tracked_infos());
+            infos.filter(|i| stopped.contains(&i.state)).map(|i| i.id).collect()
         };
         ids.into_iter().filter(|&id| self.resume(id).is_ok()).count() as u32
     }
@@ -266,12 +290,14 @@ impl Manager {
 
     pub fn status(&self) -> Status {
         let inner = self.inner.lock().unwrap();
-        let count = |states: &[TaskState]| inner.tasks.values().filter(|e| states.contains(&e.info.state)).count();
+        let infos = || inner.tasks.values().map(|e| &e.info).chain(inner.tracked_infos());
+        let count = |states: &[TaskState]| infos().filter(|i| states.contains(&i.state)).count();
+        let tracked_speed: u64 = inner.tracked_infos().map(|i| i.speed).sum();
         Status {
             version: env!("CARGO_PKG_VERSION").into(),
             running: count(&[TaskState::Running]) as u32,
             queued: count(&[TaskState::Queued, TaskState::Waiting]) as u32,
-            speed: inner.tasks.values().filter(|e| e.run.is_some()).map(|e| e.info.speed).sum(),
+            speed: inner.tasks.values().filter(|e| e.run.is_some()).map(|e| e.info.speed).sum::<u64>() + tracked_speed,
             network: inner.network(),
         }
     }
@@ -279,6 +305,14 @@ impl Manager {
     /// The segment map: live from the engine while running, from the resume
     /// file while paused, one full segment once complete.
     pub fn segments(&self, id: TaskId) -> Result<SegmentMap, RpcError> {
+        if is_tracked(id) {
+            let info = self.get_tracked(id)?;
+            let segments = match info.size {
+                Some(s) if s > 0 => vec![Segment { start: 0, end: s, done: info.received.min(s), active: false }],
+                _ => Vec::new(),
+            };
+            return Ok(SegmentMap { size: info.size, segments });
+        }
         let (info, name, live) = {
             let inner = self.inner.lock().unwrap();
             let e = inner.tasks.get(&id).ok_or_else(|| RpcError::not_found(id))?;

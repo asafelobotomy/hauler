@@ -148,7 +148,7 @@ pub(crate) fn print_table(tasks: &[TaskInfo]) {
 /// Act on downloads by id, or on all of them.
 #[derive(Args)]
 pub struct IdsArgs {
-    #[arg(required_unless_present = "all")]
+    #[arg(required_unless_present = "all", allow_negative_numbers = true)]
     ids: Vec<TaskId>,
     #[arg(long, conflicts_with = "ids")]
     all: bool,

@@ -33,6 +33,9 @@ impl Manager {
     /// here are kept when the new address serves a file of the same size (and ETag, when both
     /// have one).
     pub fn relink(&self, id: TaskId, url: &str) -> Result<TaskInfo, RpcError> {
+        if super::is_tracked(id) {
+            return Err(self.refuse_tracked(id));
+        }
         let url = check_url(url).map_err(|m| RpcError::new(RpcError::INVALID_PARAMS, m))?;
         let mut inner = self.inner.lock().unwrap();
         let entry = inner.tasks.get_mut(&id).ok_or_else(|| RpcError::not_found(id))?;

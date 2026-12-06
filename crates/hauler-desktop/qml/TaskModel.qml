@@ -33,6 +33,8 @@ ListModel {
             error: t.error ?? "",
             // The app that handed it over ("romforge", "browser"), "" when added here.
             source: t.source ?? "",
+            // The program that fetches it when hauler only tracks it ("qbittorrent", "yt-dlp").
+            via: t.via ?? "",
             // What oysterAV said about the finished file: "", scanning, clean, threat or error.
             scanState: t.scan?.state ?? "",
             scanDetail: t.scan?.detail ?? "",

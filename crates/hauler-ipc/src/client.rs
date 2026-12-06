@@ -150,6 +150,22 @@ impl Client {
         self.call(method::LOGIN, params).await
     }
 
+    /// Register a download another program fetches; answers it as listed.
+    pub async fn track(&mut self, params: &crate::TrackParams) -> Result<TaskInfo, ClientError> {
+        self.call(method::TRACK, params).await
+    }
+
+    /// Report a tracked download's progress; answers what someone asked for in hauler.
+    pub async fn track_update(&mut self, update: &crate::TrackUpdate) -> Result<crate::TrackReply, ClientError> {
+        self.call(method::TRACK_UPDATE, update).await
+    }
+
+    /// The app dropped a tracked download; hauler drops it too.
+    pub async fn untrack(&mut self, id: TaskId) -> Result<(), ClientError> {
+        let _: Value = self.call(method::UNTRACK, IdParams { id }).await?;
+        Ok(())
+    }
+
     pub async fn forget_headers(&mut self) -> Result<u32, ClientError> {
         self.call(method::FORGET_HEADERS, Value::Null).await
     }

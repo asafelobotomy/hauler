@@ -133,6 +133,26 @@ XferCommand = /usr/bin/hauler curl --hauler-from pacman -L -C - -f -o %o %u
 DLAGENTS=('https::/usr/bin/hauler curl --hauler-from makepkg -qgb "" -fLC - --retry 3 --retry-delay 3 -o %o %u' ...)
 ```
 
+### Downloads another program fetches (tracked)
+
+Torrents (uQbit's qbittorrent-nox), videos (AV Morning Star's yt-dlp) and git clones (kyko's plugins) can't be fetched
+by hauler, but they still show in its list, marked "uQbit via qbittorrent". Pause, resume and remove in hauler are
+passed to the app, which does them; hauler never deletes their files. They are kept in memory only, with negative ids.
+They follow `handoff_apps`: off, and apps keep them to themselves.
+
+```sh
+# Report progress as JSON lines; actions come back the same way.
+hauler track pipe --from uqbit --via qbittorrent --url 'magnet:?…' --dir ~/Downloads [--name N] [--size BYTES] [--key HASH]
+  stdin:  {"state":"running","received":123,"size":456,"speed":7,"name":"…"}   (state: running, paused, completed, failed)
+  stdout: {"id":-1}, then {"action":"pause"|"resume"|"cancel"} when someone asks in hauler
+# Or wrap the command: pause stops it (SIGSTOP), resume continues it, remove ends it.
+hauler track run --from kyko --via git --url URL --dir DIR [--watch PATH] -- git clone URL DIR/name
+```
+
+`pipe` exits 2 when hauler doesn't take it (no daemon, hand-off off, or an older hauler without `track`): carry on
+without it. Closing stdin before a finished state drops the download from the list; after a daemon restart the pipe
+registers it again by itself. `run` always runs the command, and exits with its status.
+
 ### Browser downloads (Chromium, Chrome, Brave, Vivaldi, Edge)
 
 Hauler's extension (`browser/chromium`) hands each new download to hauler, as `handoff_browser` says: `headless`

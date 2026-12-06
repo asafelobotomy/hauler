@@ -89,6 +89,9 @@ impl Manager {
     /// Give the user name and password the server asked for, and carry on. With `remember`, they
     /// are kept in the keyring for this host and used by itself next time it asks.
     pub async fn login(self: &Arc<Self>, p: LoginParams) -> Result<TaskInfo, RpcError> {
+        if super::is_tracked(p.id) {
+            return Err(self.refuse_tracked(p.id));
+        }
         if p.user.contains(':') || p.user.chars().chain(p.password.chars()).any(char::is_control) {
             return Err(RpcError::new(RpcError::INVALID_PARAMS, "a user name can't hold : or control characters"));
         }

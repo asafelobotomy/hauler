@@ -226,6 +226,7 @@ impl Store {
                 mirrors: serde_json::from_str(&r.get::<_, String>(21)?).unwrap_or_default(),
                 extracted: r.get(22)?,
                 needs_login: r.get(23)?,
+                via: None,
             };
             let spec = TaskSpec {
                 filename,
@@ -307,6 +308,7 @@ mod tests {
             mirrors: Vec::new(),
             extracted: None,
             needs_login: false,
+            via: None,
         }
     }
 

@@ -61,7 +61,8 @@ QtObject {
     // How an app that hands Hauler downloads is written (its `--from` name is lower case).
     readonly property var appNames: ({
             "appofholding": "appOFholding", "bindle": "Bindle", "bindleup": "bindleUP", "oysterav": "oysterAV",
-            "uqexec": "uQexec", "uqbit": "uQbit", "uq": "uQ", "romforge": "romforge", "noti-fi": "noti-fi"
+            "uqexec": "uQexec", "uqbit": "uQbit", "uq": "uQ", "romforge": "romforge", "noti-fi": "noti-fi",
+            "av-morning-star": "AV Morning Star", "kyko": "kyko"
         })
 
     function appName(id) {

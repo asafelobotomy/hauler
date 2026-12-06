@@ -29,6 +29,9 @@
   <project_license>GPL-3.0-or-later</project_license>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.6.0" date="2026-12-06">
+      <description><p>Downloads that other programs fetch are listed too: uQbit's torrents, AV Morning Star's videos and kyko's plugins show beside Hauler's own, marked with the program that fetches them. Pause, resume and remove in Hauler are passed to the app. Apps report them with hauler track.</p></description>
+    </release>
     <release version="0.5.0" date="2026-12-06">
       <description><p>Mirrors: give other links to the same file and Hauler spreads the download across the ones that serve it. Finished zip, 7z, rar and tar files can be unpacked beside them, after the oysterAV scan. A site that asks for a login gets a Log In button, and the login can be kept in the keyring. Hauler can suspend or power off the computer once, when every download has finished.</p></description>
     </release>
