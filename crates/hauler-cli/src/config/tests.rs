@@ -58,6 +58,10 @@ fn the_schema_covers_every_setting_the_daemon_has() {
         handoff_apps: hauler_ipc::Handoff::Headless,
         handoff_browser: hauler_ipc::Handoff::Headless,
         handoff_system: hauler_ipc::Handoff::Off,
+        proxy: String::new(),
+        categories: true,
+        quiet_hours: String::new(),
+        quiet_limit: 0,
     };
     let shown = values(&s);
     let mut keys: Vec<_> = shown.as_object().unwrap().keys().cloned().collect();

@@ -10,7 +10,7 @@ license = "MIT OR Apache-2.0"
 fastrand = "2.5.0"
 futures-util = "0.3.34"
 hex = "0.4.3"
-reqwest = { version = "0.13.5", default-features = false, features = ["stream", "rustls-no-provider", "system-proxy"] }
+reqwest = { version = "0.13.5", default-features = false, features = ["stream", "rustls-no-provider", "system-proxy", "socks"] }
 rustix = { version = "1.1.5", features = ["fs"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 serde = { version = "1.0.229", features = ["derive"] }

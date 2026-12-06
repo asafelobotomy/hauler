@@ -84,6 +84,8 @@ pub struct Stats {
     pub streaming: AtomicU64,
     /// Requests sent to `/busy.html` because of `max_streams`.
     pub refused: AtomicU64,
+    /// File bytes sent in response bodies.
+    pub bytes_sent: AtomicU64,
 }
 
 /// Counts a response as streaming until its body is dropped.
@@ -230,17 +232,22 @@ async fn handle(
         rate = Some((r / factor.max(1)).max(1));
     }
 
-    let body = stream::unfold((start, streaming), move |(pos, streaming)| async move {
-        if pos >= end {
-            return None;
+    let sent = stats.clone();
+    let body = stream::unfold((start, streaming), move |(pos, streaming)| {
+        let sent = sent.clone();
+        async move {
+            if pos >= end {
+                return None;
+            }
+            let len = CHUNK.min((end - pos) as usize);
+            if let Some(r) = rate {
+                tokio::time::sleep(Duration::from_secs_f64(len as f64 / r as f64)).await;
+            }
+            let mut buf = vec![0u8; len];
+            fill(pos, &mut buf);
+            sent.bytes_sent.fetch_add(len as u64, Ordering::Relaxed);
+            Some((Ok::<_, Infallible>(Frame::data(Bytes::from(buf))), (pos + len as u64, streaming)))
         }
-        let len = CHUNK.min((end - pos) as usize);
-        if let Some(r) = rate {
-            tokio::time::sleep(Duration::from_secs_f64(len as f64 / r as f64)).await;
-        }
-        let mut buf = vec![0u8; len];
-        fill(pos, &mut buf);
-        Some((Ok::<_, Infallible>(Frame::data(Bytes::from(buf))), (pos + len as u64, streaming)))
     });
     Ok(builder.body(BodyExt::boxed(StreamBody::new(body))).unwrap())
 }

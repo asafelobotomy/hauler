@@ -43,11 +43,19 @@ impl Manager {
                     None => std::future::pending().await,
                 }
             };
+            // Look again when quiet hours start or end.
+            let quiet = async {
+                match self.until_quiet_change() {
+                    Some(d) => tokio::time::sleep(d).await,
+                    None => std::future::pending().await,
+                }
+            };
             tokio::select! {
                 _ = shutdown.cancelled() => return,
                 _ = self.wake.notified() => {}
                 _ = tick.tick(), if busy => self.tick(),
                 _ = retry => {}
+                _ = quiet => {}
             }
         }
     }
@@ -66,12 +74,16 @@ impl Manager {
             }
             return;
         }
+        let shared_open = self.apply_quiet(&mut inner);
 
         // Two lanes: what people add (and the browser hands over) shares `max_active`; what apps
         // and package tools hand over runs beside it, up to HANDOFF_LANE at once, so an app
         // waiting for a 2 MB file never queues behind someone's 50 GB download.
         let lanes = [
-            (false, inner.settings.max_active.saturating_sub(inner.active_in(false)) as usize),
+            (
+                false,
+                if shared_open { inner.settings.max_active.saturating_sub(inner.active_in(false)) as usize } else { 0 },
+            ),
             (true, HANDOFF_LANE.saturating_sub(inner.active_in(true)) as usize),
         ];
         let now = Instant::now();
@@ -172,7 +184,7 @@ impl Manager {
         loop {
             let prepared = tokio::select! {
                 _ = cancel.cancelled() => break Ok(Outcome::Paused),
-                r = engine::prepare(self.client.clone(), &url, &dir, opts.clone()) => r,
+                r = engine::prepare(self.client(), &url, &dir, opts.clone()) => r,
             };
             let task = match prepared {
                 Ok(t) => t,

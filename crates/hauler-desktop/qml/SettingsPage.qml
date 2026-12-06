@@ -26,7 +26,11 @@ Kirigami.ScrollablePage {
                     pause_on_metered: metered.checked,
                     scan_downloads: antivirus.checked,
                     handoff_apps: appsMode.currentValue,
-                    handoff_browser: browserMode.currentValue
+                    handoff_browser: browserMode.currentValue,
+                    categories: categories.checked,
+                    quiet_hours: quietHours.text.trim(),
+                    quiet_limit: quietLimit.value * 1024,
+                    proxy: proxyField.text.trim()
                 }));
                 applicationWindow().pageStack.pop();
             }
@@ -77,6 +81,16 @@ Kirigami.ScrollablePage {
         }
         Hint {
             text: qsTr("Others wait in the queue, highest priority first.")
+        }
+        QQC2.Switch {
+            id: categories
+
+            Kirigami.FormData.label: qsTr("Sort by type:")
+            text: qsTr("Videos, music, pictures and documents to their folders")
+            checked: page.settings.categories !== false
+        }
+        Hint {
+            text: qsTr("What you add goes to your Videos, Music, Pictures or Documents folder by its type. Everything else, and what apps hand over, goes to the folder above.")
         }
 
         Kirigami.Separator {
@@ -134,6 +148,32 @@ Kirigami.ScrollablePage {
         Hint {
             text: qsTr("Shared by all downloads. Each download can have its own limit as well.")
         }
+        QQC2.TextField {
+            id: quietHours
+
+            Kirigami.FormData.label: qsTr("Quiet hours:")
+            placeholderText: qsTr("e.g. 23:00-07:00")
+            text: page.settings.quiet_hours ?? ""
+            validator: RegularExpressionValidator {
+                regularExpression: /^$|^([01][0-9]|2[0-3]):[0-5][0-9]-([01][0-9]|2[0-3]):[0-5][0-9]$/
+            }
+        }
+        QQC2.SpinBox {
+            id: quietLimit
+
+            Kirigami.FormData.label: qsTr("Speed in quiet hours:")
+            enabled: quietHours.text !== ""
+            from: 0
+            to: 1000000
+            stepSize: 256
+            editable: true
+            value: Math.round((page.settings.quiet_limit ?? 0) / 1024)
+            textFromValue: v => v === 0 ? qsTr("Hold downloads") : qsTr("%1 KiB/s").arg(v)
+            valueFromText: t => parseInt(t) || 0
+        }
+        Hint {
+            text: qsTr("During these hours downloads slow to this speed, or wait until they end. Downloads from apps still run.")
+        }
 
         Kirigami.Separator {
             Kirigami.FormData.isSection: true
@@ -148,6 +188,17 @@ Kirigami.ScrollablePage {
         }
         Hint {
             text: qsTr("Downloads continue by themselves once you are on an unmetered network again.")
+        }
+        QQC2.TextField {
+            id: proxyField
+
+            Kirigami.FormData.label: qsTr("Proxy:")
+            Layout.preferredWidth: Kirigami.Units.gridUnit * 14
+            placeholderText: qsTr("System proxy")
+            text: page.settings.proxy ?? ""
+        }
+        Hint {
+            text: qsTr("Empty follows the system. none goes direct. Or an address like socks5h://127.0.0.1:9050 or http://proxy:3128; socks5h also sends name lookups through the proxy.")
         }
 
         Kirigami.Separator {

@@ -634,7 +634,7 @@ dependencies = [
 
 [[package]]
 name = "hauler-cli"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -658,7 +658,7 @@ dependencies = [
 
 [[package]]
 name = "hauler-daemon"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -667,6 +667,7 @@ dependencies = [
  "hauler-ipc",
  "hauler-testserver",
  "hex",
+ "libc",
  "rusqlite",
  "rustix",
  "serde",
@@ -681,7 +682,7 @@ dependencies = [
 
 [[package]]
 name = "hauler-desktop"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "cxx",
  "cxx-qt",
@@ -697,7 +698,7 @@ dependencies = [
 
 [[package]]
 name = "hauler-engine"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "fastrand",
  "futures-util",
@@ -717,7 +718,7 @@ dependencies = [
 
 [[package]]
 name = "hauler-ipc"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "libc",
  "serde",
@@ -730,7 +731,7 @@ dependencies = [
 
 [[package]]
 name = "hauler-testserver"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "bytes",
  "clap",

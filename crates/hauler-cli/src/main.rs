@@ -46,6 +46,7 @@ enum Command {
     Remove(tidy::RemoveArgs),
     Clear(tidy::ClearArgs),
     ForgetHeaders(queue::ForgetArgs),
+    Relink(remote::RelinkArgs),
     Limit(remote::LimitArgs),
     Priority(remote::PriorityArgs),
     /// Follow downloads live.
@@ -108,6 +109,7 @@ async fn main() -> anyhow::Result<ExitCode> {
         Command::Remove(args) => tidy::remove(args).await,
         Command::Clear(args) => tidy::clear(args).await,
         Command::ForgetHeaders(args) => queue::forget_headers(args).await,
+        Command::Relink(args) => remote::relink(args).await,
         Command::Limit(args) => remote::limit(args).await,
         Command::Priority(args) => remote::priority(args).await,
         Command::Watch => remote::watch().await,

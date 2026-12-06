@@ -15,7 +15,7 @@ mod settings;
 
 pub use client::{Client, ClientError, Events};
 pub use scan::{ScanReport, ScanState};
-pub use settings::{Handoff, Settings, SettingsPatch, is_source};
+pub use settings::{Handoff, Settings, SettingsPatch, is_source, parse_quiet_hours};
 
 pub type TaskId = i64;
 
@@ -155,6 +155,9 @@ pub struct AddParams {
     /// `https_only` setting says (curl's `--proto =https`).
     #[serde(default)]
     pub https_only: bool,
+    /// Download it again even when a finished download already has this address and its file.
+    #[serde(default)]
+    pub again: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -163,6 +166,9 @@ pub struct NetworkState {
     pub metered: bool,
     /// Downloads may run.
     pub open: bool,
+    /// Quiet hours hold what people add (hand-offs from apps still run).
+    #[serde(default)]
+    pub quiet: bool,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -244,6 +250,13 @@ pub struct LimitParams {
     pub bytes_per_sec: u64,
 }
 
+/// A new address for a download whose link expired; the bytes already here are kept.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct RelinkParams {
+    pub id: TaskId,
+    pub url: String,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct PriorityParams {
     pub id: TaskId,
@@ -270,6 +283,8 @@ pub mod method {
     /// Scan a completed download's file with oysterAV now; answers the task as it then stands.
     pub const SCAN: &str = "scan";
     pub const FORGET_HEADERS: &str = "forget_headers";
+    /// Give a paused or failed download a new address (`RelinkParams`), keeping its progress.
+    pub const RELINK: &str = "relink";
     /// After the reply, the connection carries `event` notifications only.
     pub const SUBSCRIBE: &str = "subscribe";
     pub const EVENT: &str = "event";
@@ -316,6 +331,8 @@ impl RpcError {
     pub const INVALID_STATE: i64 = 2;
     /// `add` from a source whose hand-off is off: the caller should download it itself.
     pub const HANDOFF_OFF: i64 = 3;
+    /// `add` of an address already downloaded, file still there; add with `again` to repeat it.
+    pub const DUPLICATE: i64 = 4;
 
     pub fn new(code: i64, message: impl Into<String>) -> Self {
         Self { code, message: message.into() }

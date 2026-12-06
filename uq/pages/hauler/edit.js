@@ -52,6 +52,8 @@ function prefText(def, value) {
 
 /// Why `text` isn't a good value for the setting `def` ("" when it is).
 function prefProblem(def, text) {
+    if (def.kind === "text")
+        return new RegExp(def.pattern).test(String(text).trim()) ? "" : def.hint;
     if (def.kind === "size")
         return parseSize(text) === null ? "Use a number, then K, M or G, like 2M. 0 means none." : "";
     if (def.kind === "int") {

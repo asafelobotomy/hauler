@@ -18,11 +18,13 @@ use tracing::{info, warn};
 
 use crate::store::{Store, TaskSpec};
 
+mod extras;
 mod history;
 mod ops;
 pub use ops::check_url;
 mod scanning;
 mod schedule;
+mod settings;
 #[cfg(test)]
 mod tests;
 
@@ -65,12 +67,14 @@ struct Inner {
     metered: bool,
     shutting_down: bool,
     ticks: u64,
+    /// Quiet hours are on.
+    quiet: bool,
 }
 
 impl Inner {
     fn network(&self) -> NetworkState {
         let open = self.online && !(self.metered && self.settings.pause_on_metered);
-        NetworkState { online: self.online, metered: self.metered, open }
+        NetworkState { online: self.online, metered: self.metered, open, quiet: self.quiet }
     }
 
     fn active(&self) -> u32 {
@@ -95,7 +99,8 @@ pub fn in_handoff_lane(info: &TaskInfo) -> bool {
 pub struct Manager {
     inner: Mutex<Inner>,
     store: Store,
-    client: engine::Client,
+    /// Replaced when the proxy setting changes.
+    client: Mutex<engine::Client>,
     global: Arc<Limiter>,
     events: broadcast::Sender<Event>,
     active: watch::Sender<u32>,
@@ -109,22 +114,22 @@ fn now() -> i64 {
 /// `XDG_DOWNLOAD_DIR` from `user-dirs.dirs`, else `~/Downloads`.
 pub fn default_download_dir() -> PathBuf {
     let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| "/".into());
+    xdg_dir("DOWNLOAD").unwrap_or_else(|| home.join("Downloads"))
+}
+
+/// `XDG_<key>_DIR` from `user-dirs.dirs`; none when unset, relative, or the home folder itself
+/// (how xdg-user-dirs marks a folder that was turned off).
+pub fn xdg_dir(key: &str) -> Option<PathBuf> {
+    let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| "/".into());
     let config = std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from).unwrap_or_else(|| home.join(".config"));
-    if let Ok(text) = std::fs::read_to_string(config.join("user-dirs.dirs")) {
-        for line in text.lines() {
-            if let Some(v) = line.strip_prefix("XDG_DOWNLOAD_DIR=") {
-                let v = v.trim().trim_matches('"');
-                let path = match v.strip_prefix("$HOME") {
-                    Some(rest) => home.join(rest.trim_start_matches('/')),
-                    None => PathBuf::from(v),
-                };
-                if path.is_absolute() {
-                    return path;
-                }
-            }
-        }
-    }
-    home.join("Downloads")
+    let text = std::fs::read_to_string(config.join("user-dirs.dirs")).ok()?;
+    let prefix = format!("XDG_{key}_DIR=");
+    let v = text.lines().find_map(|l| l.strip_prefix(&prefix))?.trim().trim_matches('"');
+    let path = match v.strip_prefix("$HOME") {
+        Some(rest) => home.join(rest.trim_start_matches('/')),
+        None => PathBuf::from(v),
+    };
+    (path.is_absolute() && path != home).then_some(path)
 }
 
 impl Manager {
@@ -143,7 +148,16 @@ impl Manager {
             handoff_apps: Handoff::Headless,
             handoff_browser: Handoff::Headless,
             handoff_system: Handoff::Off,
+            proxy: String::new(),
+            categories: true,
+            quiet_hours: String::new(),
+            quiet_limit: 0,
         });
+        // A proxy that no longer parses must not keep the daemon from starting.
+        let client = engine::client_with_proxy(&settings.proxy).or_else(|e| {
+            warn!("[HAULER-001] ignoring the proxy setting: {e}");
+            engine::client()
+        })?;
 
         let mut tasks = BTreeMap::new();
         for (mut info, spec) in store.load_all()? {
@@ -165,9 +179,17 @@ impl Manager {
         let (active, _) = watch::channel(0);
         let m = Arc::new(Self {
             global: Limiter::new(settings.global_limit),
-            inner: Mutex::new(Inner { tasks, settings, online: true, metered: false, shutting_down: false, ticks: 0 }),
+            inner: Mutex::new(Inner {
+                tasks,
+                settings,
+                online: true,
+                metered: false,
+                shutting_down: false,
+                ticks: 0,
+                quiet: false,
+            }),
             store,
-            client: engine::client()?,
+            client: Mutex::new(client),
             events,
             active,
             wake: Notify::new(),
@@ -222,4 +244,11 @@ fn is_plain_name(name: &str) -> bool {
 
 fn internal(e: impl std::fmt::Display) -> RpcError {
     RpcError::new(RpcError::INTERNAL, e.to_string())
+}
+
+impl Manager {
+    /// The HTTP client, with the proxy setting as it is now.
+    fn client(&self) -> engine::Client {
+        self.client.lock().unwrap().clone()
+    }
 }

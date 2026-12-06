@@ -48,6 +48,9 @@ pub mod qobject {
         fn set_limit(self: &Backend, id: i64, bytes_per_sec: f64);
         #[qinvokable]
         fn set_priority(self: &Backend, id: i64, priority: i32);
+        /// A new address for a download whose link expired; what was downloaded is kept.
+        #[qinvokable]
+        fn relink(self: &Backend, id: i64, url: &QString);
         /// Have oysterAV scan a completed download's file; the verdict comes back with the task.
         #[qinvokable]
         fn scan(self: &Backend, id: i64);
@@ -86,6 +89,10 @@ pub mod qobject {
         fn segments(self: Pin<&mut Backend>, id: i64, json: QString);
         #[qsignal]
         fn failed(self: Pin<&mut Backend>, message: QString);
+        /// An add was refused because the file was downloaded before; `params_json` is that
+        /// add, for asking again with `again` set.
+        #[qsignal]
+        fn duplicate(self: Pin<&mut Backend>, message: QString, params_json: QString);
         /// Hauler was launched again: show the window, and offer `urls`
         /// (one per line) for adding when there are any.
         #[qsignal]
@@ -117,6 +124,7 @@ enum Command {
     Remove(TaskId, bool),
     Limit(TaskId, u64),
     Priority(TaskId, i32),
+    Relink(TaskId, String),
     Scan(TaskId),
     PauseAll,
     ResumeAll,
@@ -187,6 +195,10 @@ impl Backend {
 
     fn scan(&self, id: i64) {
         self.send(Command::Scan(id));
+    }
+
+    fn relink(&self, id: i64, url: &QString) {
+        self.send(Command::Relink(id, url.to_string()));
     }
 
     fn pause_all(&self) {
@@ -323,7 +335,14 @@ async fn session(
 
 async fn execute(qt: &CxxQtThread<Backend>, client: &mut Client, cmd: Command) -> Result<(), ClientError> {
     match cmd {
-        Command::Add(p) => drop(client.add(&p).await?),
+        Command::Add(p) => match client.add(&p).await {
+            Err(ClientError::Rpc(e)) if e.code == hauler_ipc::RpcError::DUPLICATE => {
+                let params = json(&p);
+                on_qt(qt, move |b| b.duplicate(QString::from(&e.message), params));
+            }
+            r => drop(r?),
+        },
+        Command::Relink(id, url) => drop(client.relink(id, &url).await?),
         Command::Pause(id) => drop(client.pause(id).await?),
         Command::Resume(id) => drop(client.resume(id).await?),
         Command::Remove(id, delete) => client.remove(id, delete).await?,
@@ -364,25 +383,4 @@ fn forward(qt: &CxxQtThread<Backend>, event: Event) {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    // The exact shapes AddDialog.qml and SettingsPage.qml send.
-    #[test]
-    fn qml_payloads_parse() {
-        let add: AddParams = serde_json::from_str(
-            r#"{"url":"https://example.com/a.iso","dir":null,"filename":null,"connections":8,"limit":null,"priority":0,"paused":false}"#,
-        )
-        .unwrap();
-        assert_eq!(add.connections, Some(8));
-        assert!(add.headers.is_empty());
-
-        let patch: SettingsPatch = serde_json::from_str(
-            r#"{"max_active":3,"connections":8,"global_limit":0,"download_dir":"/tmp","pause_on_metered":true}"#,
-        )
-        .unwrap();
-        assert_eq!(patch.max_active, Some(3));
-        let held: SettingsPatch = serde_json::from_str(r#"{"pause_on_metered":false}"#).unwrap();
-        assert_eq!(held.pause_on_metered, Some(false));
-    }
-}
+mod tests;

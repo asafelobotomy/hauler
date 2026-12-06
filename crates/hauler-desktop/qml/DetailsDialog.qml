@@ -159,6 +159,15 @@ Kirigami.Dialog {
                 onClicked: dialog.backend.resume(dialog.taskId)
             }
             ActionButton {
+                visible: dialog.task !== null && ["paused", "failed", "queued", "waiting"].includes(dialog.task.status)
+                icon.name: "edit-link"
+                text: qsTr("New Address…")
+                onClicked: {
+                    relinkField.text = "";
+                    dialog.relinkDialog.open();
+                }
+            }
+            ActionButton {
                 visible: dialog.task !== null && dialog.task.status === "completed"
                 icon.name: "document-open"
                 text: qsTr("Open")
@@ -326,6 +335,24 @@ Kirigami.Dialog {
                 value: dialog.task ? dialog.task.priority : 0
                 onValueModified: dialog.backend.setPriority(dialog.taskId, value)
             }
+        }
+    }
+
+    // A link that expired: paste a fresh one and the download carries on from where it was.
+    readonly property Kirigami.PromptDialog relinkDialog: Kirigami.PromptDialog {
+        title: qsTr("New Address")
+        subtitle: qsTr("Paste a fresh link to the same file. What was downloaded is kept if the new address gives the same file.")
+        standardButtons: Kirigami.Dialog.Ok | Kirigami.Dialog.Cancel
+        parent: dialog.parent
+        onAccepted: dialog.backend.relink(dialog.taskId, relinkField.text.trim())
+        onOpened: relinkField.forceActiveFocus()
+
+        QQC2.TextField {
+            id: relinkField
+
+            implicitWidth: Kirigami.Units.gridUnit * 26
+            placeholderText: "https://"
+            onAccepted: dialog.relinkDialog.accept()
         }
     }
 }

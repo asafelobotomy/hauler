@@ -6,11 +6,11 @@ use std::path::Path;
 use hauler_engine::header::{HeaderName, HeaderValue};
 use hauler_engine::{self as engine, Checksum};
 use hauler_ipc::{
-    AddParams, Event, Handoff, RpcError, Segment, SegmentMap, Settings, SettingsPatch, Status, TaskId, TaskInfo,
-    TaskState,
+    AddParams, Event, Handoff, RpcError, Segment, SegmentMap, Settings, Status, TaskId, TaskInfo, TaskState,
 };
 use tracing::info;
 
+use super::extras::category_dir;
 use super::{Entry, Manager, internal, is_plain_name, now, stop};
 use crate::store::TaskSpec;
 
@@ -56,7 +56,28 @@ impl Manager {
         if (inner.settings.https_only || p.https_only) && url.scheme() != "https" {
             return Err(invalid("only https downloads are allowed (Settings: https only)".into()));
         }
-        let dir = p.dir.unwrap_or_else(|| inner.settings.download_dir.clone());
+        // What people add (and the browser hands over); apps' hand-offs keep their exact place.
+        let by_person = p.source.as_deref().is_none_or(|s| s == "browser");
+        if by_person
+            && !p.again
+            && let Some(done) = self.already_downloaded(&inner, url.as_str(), p.filename.as_deref())
+        {
+            // The browser's hand-off is skipped quietly: the file is already in the list.
+            if p.source.is_some() {
+                return Ok(done.info.clone());
+            }
+            return Err(RpcError::new(
+                RpcError::DUPLICATE,
+                format!("already downloaded as {} (download {})", done.path().display(), done.info.id),
+            ));
+        }
+        let dir = match p.dir {
+            Some(d) => d,
+            None if by_person && inner.settings.categories => {
+                category_dir(p.filename.as_deref(), &url, &inner.settings.download_dir)
+            }
+            None => inner.settings.download_dir.clone(),
+        };
         let dir_path = Path::new(&dir);
         if !dir_path.is_absolute() || !dir_path.is_dir() {
             return Err(invalid(format!("{dir} is not an existing absolute directory")));
@@ -227,80 +248,6 @@ impl Manager {
 
     pub fn settings(&self) -> Settings {
         self.inner.lock().unwrap().settings.clone()
-    }
-
-    pub fn set_settings(&self, patch: SettingsPatch) -> Result<Settings, RpcError> {
-        let invalid = |m: &str| RpcError::new(RpcError::INVALID_PARAMS, m);
-        let mut inner = self.inner.lock().unwrap();
-        let mut s = inner.settings.clone();
-        let patch_touches_history = patch.history_days.is_some();
-        if let Some(v) = patch.max_active {
-            if v == 0 {
-                return Err(invalid("max_active must be at least 1"));
-            }
-            s.max_active = v;
-        }
-        if let Some(v) = patch.connections {
-            if !(1..=32).contains(&v) {
-                return Err(invalid("connections must be 1 to 32"));
-            }
-            s.connections = v;
-        }
-        if let Some(v) = patch.download_dir {
-            if !Path::new(&v).is_absolute() || !Path::new(&v).is_dir() {
-                return Err(invalid("download_dir must be an existing absolute directory"));
-            }
-            s.download_dir = v;
-        }
-        if let Some(v) = patch.global_limit {
-            s.global_limit = v;
-        }
-        if let Some(v) = patch.pause_on_metered {
-            s.pause_on_metered = v;
-        }
-        if let Some(v) = patch.history_days {
-            if v > 36_500 {
-                return Err(invalid("history_days must be at most 36500"));
-            }
-            s.history_days = v;
-        }
-        if let Some(v) = patch.scrub_headers {
-            s.scrub_headers = v;
-        }
-        if let Some(v) = patch.https_only {
-            s.https_only = v;
-        }
-        // Apps and package tools need their file in a fixed place, so they can't be asked.
-        if patch.handoff_apps == Some(Handoff::Ask) || patch.handoff_system == Some(Handoff::Ask) {
-            return Err(invalid("ask is only for browser downloads"));
-        }
-        s.handoff_apps = patch.handoff_apps.unwrap_or(s.handoff_apps);
-        s.handoff_browser = patch.handoff_browser.unwrap_or(s.handoff_browser);
-        s.handoff_system = patch.handoff_system.unwrap_or(s.handoff_system);
-        if let Some(v) = patch.scan_downloads {
-            s.scan_downloads = v;
-        }
-        if let Some(v) = patch.min_free {
-            s.min_free = v;
-        }
-        self.store.save_settings(&s).map_err(internal)?;
-        self.global.set_rate(s.global_limit);
-        let network_before = inner.network();
-        inner.settings = s.clone();
-        let network = inner.network();
-        drop(inner);
-        self.emit(Event::Settings { settings: s.clone() });
-        if network != network_before {
-            self.emit(Event::Network { network });
-        }
-        if patch_touches_history {
-            self.prune_history();
-        }
-        if s.scrub_headers {
-            self.forget_headers();
-        }
-        self.wake.notify_one();
-        Ok(s)
     }
 
     pub fn status(&self) -> Status {

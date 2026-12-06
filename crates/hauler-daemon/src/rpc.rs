@@ -3,7 +3,8 @@
 use std::sync::Arc;
 
 use hauler_ipc::{
-    AddParams, IdParams, LimitParams, PriorityParams, RemoveParams, Request, Response, RpcError, SettingsPatch, method,
+    AddParams, IdParams, LimitParams, PriorityParams, RelinkParams, RemoveParams, Request, Response, RpcError,
+    SettingsPatch, method,
 };
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -147,6 +148,10 @@ async fn call(m: &Arc<Manager>, method: &str, params: Value) -> Result<Value, Rp
         method::STATUS => ok(Ok(m.status())),
         method::SCAN => ok(m.scan(parse::<IdParams>(params)?.id)),
         method::FORGET_HEADERS => ok(Ok(m.forget_headers())),
+        method::RELINK => {
+            let p: RelinkParams = parse(params)?;
+            ok(m.relink(p.id, &p.url))
+        }
         method::SEGMENTS => ok(m.segments(parse::<IdParams>(params)?.id)),
         method::SUBSCRIBE => Ok(Value::Bool(true)),
         other => Err(RpcError::new(RpcError::METHOD_NOT_FOUND, format!("unknown method {other}"))),

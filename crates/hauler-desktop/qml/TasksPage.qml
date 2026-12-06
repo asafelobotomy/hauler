@@ -75,6 +75,16 @@ Kirigami.ScrollablePage {
             }
         }
 
+        Kirigami.InlineMessage {
+            Layout.fillWidth: true
+            position: Kirigami.InlineMessage.Header
+            type: Kirigami.MessageType.Information
+            visible: page.connected && page.network !== null && page.network.open && page.network.quiet === true
+            text: root.settings && root.settings.quiet_limit > 0
+                ? qsTr("Quiet hours (%1): downloads are slowed to %2.").arg(root.settings.quiet_hours).arg(Fmt.speed(root.settings.quiet_limit))
+                : qsTr("Quiet hours (%1): what you add waits until they end. Downloads from apps still run.").arg(root.settings ? root.settings.quiet_hours : "")
+        }
+
         QQC2.TabBar {
             id: filter
 

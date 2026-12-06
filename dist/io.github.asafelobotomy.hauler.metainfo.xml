@@ -29,6 +29,9 @@
   <project_license>GPL-3.0-or-later</project_license>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.4.0" date="2026-12-06">
+      <description><p>Download manager essentials. A proxy setting (http, https or SOCKS5) for every download. What you add is sorted into Videos, Music, Pictures and Documents by type. An address already downloaded is not downloaded twice unless you ask. A download whose link expired takes a new address and keeps what it had (New Address in its details, or hauler relink). Quiet hours slow or hold downloads at set times, while downloads from apps still run.</p></description>
+    </release>
     <release version="0.3.1" date="2026-12-06">
       <description><p>Browser downloads can go to Hauler. Its extension for Chromium, Chrome, Brave, Vivaldi and Edge is installed from this machine, with no web store, by hauler browser install (Bindle does it), and follows the "From the browser" setting: in the background, open the window, ask, or off.</p></description>
     </release>

@@ -40,6 +40,8 @@ hauler rm 3 --delete                              # remove, and delete its files
 hauler limit 5M                                   # cap all downloads together; 0 removes it
 hauler limit 1M --id 3                            # cap one download
 hauler priority 3 10                              # higher runs first
+hauler relink 3 <new-url>                         # a fresh link for an expired one; what was downloaded is kept
+hauler add --again <url>                          # download an address again although its file is already here
 hauler config --max-active 5 --dir ~/Downloads --pause-on-metered false
 hauler status
 ```
@@ -62,6 +64,19 @@ Settings, besides the ones above: `history_days` (forget finished downloads afte
 `scrub_headers` (drop a download's saved cookies and headers when it completes; on by default), `https_only` (refuse
 http links, and downloads whose server redirects to http), and `min_free` (refuse a download that would leave less than
 this much free on the disk, like `5G`; 0 is no reserve).
+
+Download manager settings:
+
+- `proxy`: empty follows the system (`https_proxy`, `all_proxy`, `no_proxy`), `none` goes direct, or an address like
+  `socks5h://127.0.0.1:9050` or `http://user:pw@proxy:3128` (http, https, socks5, socks5h).
+- `categories` (on): what you add goes to your Videos, Music, Pictures or Documents folder by file type. Anything else,
+  and every hand-off from an app, goes to `download_dir`.
+- `quiet_hours` (`23:00-07:00`, empty for none) and `quiet_limit`: during quiet hours every download is held to
+  `quiet_limit`, or, at 0, what you add waits until they end. Downloads apps hand over still run.
+- Adding an address whose earlier download is finished and still on disk is refused (`hauler add --again` repeats it);
+  the browser's hand-off of such an address is answered with the download already there.
+- A relinked download keeps its bytes when the new address serves a file of the same size and, where both have one,
+  the same ETag; otherwise it fails with "a different file" and the bytes stay for another try.
 
 ### Scanning with oysterAV
 

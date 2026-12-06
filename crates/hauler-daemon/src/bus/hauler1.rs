@@ -100,7 +100,7 @@ impl Hauler1 {
     /// Queue `url` with the default settings. The URL is checked exactly as
     /// `hauler add` has it checked: an http or https URL, else `InvalidArgs`.
     fn add(&self, url: String) -> zbus::fdo::Result<()> {
-        self.manager.add(AddParams { url, ..Default::default() }).map(|_| ()).map_err(to_fdo)
+        self.manager.add(AddParams { url, again: true, ..Default::default() }).map(|_| ()).map_err(to_fdo)
     }
 
     /// Unfinished downloads, at most 50, keyed by their position ("000",

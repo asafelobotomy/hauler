@@ -143,3 +143,33 @@ fn https_only_refuses_plain_http_when_adding() {
     assert!(plain.unwrap_err().message.contains("https"));
     assert!(m.add(AddParams { url: "https://example.com/a.bin".into(), paused: true, ..Default::default() }).is_ok());
 }
+
+#[test]
+fn quiet_hours_windows_and_limits() {
+    use super::extras::in_window;
+    // 23:00-07:00 runs past midnight; 09:00-17:00 does not.
+    assert!(in_window(23 * 60, 23 * 60, 7 * 60) && in_window(0, 23 * 60, 7 * 60));
+    assert!(!in_window(7 * 60, 23 * 60, 7 * 60) && !in_window(12 * 60, 23 * 60, 7 * 60));
+    assert!(in_window(9 * 60, 9 * 60, 17 * 60) && !in_window(17 * 60, 9 * 60, 17 * 60));
+
+    let m = Manager::new(Store::in_memory().unwrap(), &std::env::temp_dir()).unwrap();
+    let mut inner = m.inner.lock().unwrap();
+    inner.settings.global_limit = 0;
+    inner.settings.quiet_limit = 1000;
+    assert_eq!(inner.effective_limit(), 0, "not quiet: no limit");
+    inner.quiet = true;
+    assert_eq!(inner.effective_limit(), 1000);
+    inner.settings.global_limit = 500;
+    assert_eq!(inner.effective_limit(), 500, "the lower of the two");
+    inner.settings.quiet_limit = 0;
+    assert_eq!(inner.effective_limit(), 500, "0 holds downloads, it is not a limit");
+}
+
+#[test]
+fn only_known_types_leave_the_download_folder() {
+    use super::extras::category_dir;
+    let url = |u: &str| hauler_engine::Url::parse(u).unwrap();
+    assert_eq!(category_dir(None, &url("https://x/setup.exe"), "/dl"), "/dl");
+    assert_eq!(category_dir(Some("noext"), &url("https://x/a.mp4"), "/dl"), "/dl", "the given name wins");
+    assert_eq!(category_dir(None, &url("https://x/"), "/dl"), "/dl");
+}

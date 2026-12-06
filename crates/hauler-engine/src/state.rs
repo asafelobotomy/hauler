@@ -82,6 +82,13 @@ impl ResumeState {
         !segs.is_empty() && next == self.size
     }
 
+    /// Whether a new address (a relinked download) still serves this file: the same size, and
+    /// the same ETag when both sides have one. Mirrors and fresh links rarely share
+    /// Last-Modified, so it is not asked for.
+    pub fn matches_relinked(&self, size: u64, etag: Option<&str>) -> bool {
+        self.size == size && self.etag.as_deref().zip(etag).is_none_or(|(a, b)| a == b)
+    }
+
     /// Whether this state describes the same remote file as a fresh probe.
     pub fn matches(&self, size: u64, etag: Option<&str>, last_modified: Option<&str>) -> bool {
         if self.size != size {
@@ -114,5 +121,14 @@ mod tests {
         assert!(!state(vec![seg(0, 10, 11)]).is_resumable(), "written past the end");
         assert!(!state(vec![seg(2, 10, 1)]).is_resumable(), "written before the start");
         assert!(!state(vec![seg(0, 8, 8)]).is_resumable(), "short of the size");
+    }
+
+    #[test]
+    fn a_new_address_must_serve_the_same_file() {
+        let s = ResumeState::new(String::new(), String::new(), 10, Some("\"a\"".into()), Some("Mon".into()));
+        assert!(s.matches_relinked(10, Some("\"a\"")));
+        assert!(s.matches_relinked(10, None), "a mirror without an ETag: size decides");
+        assert!(!s.matches_relinked(10, Some("\"b\"")));
+        assert!(!s.matches_relinked(11, Some("\"a\"")));
     }
 }
