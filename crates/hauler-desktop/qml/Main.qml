@@ -179,7 +179,7 @@ Kirigami.ApplicationWindow {
         id: tray
 
         visible: true
-        // Hauler's own mark (a hand truck hauling a download) in the theme's text colour;
+        // Hauler's own mark (a hand truck hauling a stack of downloads) in the theme's text colour;
         // the themed download icon only if it can't be written.
         readonly property string mark: backend.trayIcon(root.trayColour.toString())
         icon.source: mark

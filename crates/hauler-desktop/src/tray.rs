@@ -1,12 +1,12 @@
-//! Hauler's tray mark: a hand truck hauling a box with a download arrow, so it is not the
-//! generic down arrow every download app shows. Tray icons are pictures, not themed text,
+//! Hauler's tray mark: a hand truck hauling a stack of two boxes (the lower with a download
+//! arrow), so it is not the generic down arrow every download app shows. Tray icons are pictures, not themed text,
 //! so the mark is written out in the theme's text colour and redrawn when that changes.
 
 use std::path::PathBuf;
 
 const MARK: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="COLOUR" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-<path d="M3 3h2.5l3.2 14H21"/><circle cx="9" cy="20" r="1.8"/><rect x="10.5" y="7.5" width="9" height="7" rx="1"/>
-<path d="M15 9.5v3m-1.5-1.5 1.5 1.5 1.5-1.5"/></svg>
+<path d="M3 2h2.5l3.4 15H22"/><circle cx="9" cy="20" r="1.8"/><rect x="10.5" y="10" width="10" height="7" rx="1"/>
+<rect x="12" y="2" width="7" height="4.6" rx="1"/><path d="M15.5 12v3m-1.5-1.5 1.5 1.5 1.5-1.5"/></svg>
 "##;
 
 /// `#rrggbb` (or `#aarrggbb`, as QML prints colours), nothing else: it goes into a file.
