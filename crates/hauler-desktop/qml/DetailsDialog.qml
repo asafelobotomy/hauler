@@ -159,6 +159,18 @@ Kirigami.Dialog {
                 onClicked: dialog.backend.resume(dialog.taskId)
             }
             ActionButton {
+                visible: dialog.task !== null && dialog.task.needsLogin
+                icon.name: "dialog-password"
+                text: qsTr("Log In…")
+                onClicked: dialog.loginDialog.openFor(dialog.taskId, dialog.task.url)
+            }
+            ActionButton {
+                visible: dialog.task !== null && dialog.task.extracted !== ""
+                icon.name: "archive-extract"
+                text: qsTr("Open Unpacked Folder")
+                onClicked: Qt.openUrlExternally(Fmt.fileUrl(dialog.task.extracted))
+            }
+            ActionButton {
                 visible: dialog.task !== null && ["paused", "failed", "queued", "waiting"].includes(dialog.task.status)
                 icon.name: "edit-link"
                 text: qsTr("New Address…")
@@ -339,6 +351,11 @@ Kirigami.Dialog {
     }
 
     // A link that expired: paste a fresh one and the download carries on from where it was.
+    readonly property LoginDialog loginDialog: LoginDialog {
+        backend: dialog.backend
+        parent: dialog.parent
+    }
+
     readonly property Kirigami.PromptDialog relinkDialog: Kirigami.PromptDialog {
         title: qsTr("New Address")
         subtitle: qsTr("Paste a fresh link to the same file. What was downloaded is kept if the new address gives the same file.")

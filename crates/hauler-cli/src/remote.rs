@@ -55,6 +55,28 @@ pub struct AddArgs {
     /// Download it again even if it was downloaded before and the file is still there.
     #[arg(long)]
     again: bool,
+    /// Another address for the same file; segments are spread across them. Repeatable.
+    #[arg(long = "mirror")]
+    mirrors: Vec<String>,
+}
+
+/// Give the user name and password a server asked for; the password is read from stdin.
+#[derive(Args)]
+pub struct LoginArgs {
+    id: TaskId,
+    #[arg(short, long)]
+    user: String,
+    /// Keep the login in the keyring for this host.
+    #[arg(long)]
+    remember: bool,
+}
+
+pub async fn login(args: LoginArgs) -> anyhow::Result<ExitCode> {
+    let password = crate::password::read("Password: ")?;
+    let params = hauler_ipc::LoginParams { id: args.id, user: args.user, password, remember: args.remember };
+    let t = connect().await?.login(&params).await?;
+    println!("{}\t{}", t.id, t.state.as_str());
+    Ok(ExitCode::SUCCESS)
 }
 
 /// Give a download a new address when its link expired; what was downloaded is kept.
@@ -96,6 +118,7 @@ pub async fn add(args: AddArgs) -> anyhow::Result<ExitCode> {
                 priority: args.priority,
                 paused: args.paused,
                 again: args.again,
+                mirrors: args.mirrors.clone(),
             })
             .await?;
         println!("{}\t{}\t{}", task.id, task.state.as_str(), task.url);

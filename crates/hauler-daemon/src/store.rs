@@ -19,6 +19,8 @@ pub struct TaskSpec {
     pub connections: Option<u16>,
     /// Only https for this one (see `AddParams::https_only`).
     pub https_only: bool,
+    /// Other addresses for the same file.
+    pub mirrors: Vec<String>,
 }
 
 /// Databases made before scans (0.2) or hand-offs (0.3) existed lack those columns: each
@@ -33,6 +35,9 @@ fn migrate(conn: &Connection) -> rusqlite::Result<()> {
         ("scan_at", "ALTER TABLE tasks ADD COLUMN scan_at INTEGER"),
         ("source", "ALTER TABLE tasks ADD COLUMN source TEXT"),
         ("https_only", "ALTER TABLE tasks ADD COLUMN https_only INTEGER NOT NULL DEFAULT 0"),
+        ("mirrors", "ALTER TABLE tasks ADD COLUMN mirrors TEXT NOT NULL DEFAULT '[]'"),
+        ("extracted", "ALTER TABLE tasks ADD COLUMN extracted TEXT"),
+        ("needs_login", "ALTER TABLE tasks ADD COLUMN needs_login INTEGER NOT NULL DEFAULT 0"),
     ] {
         if !has(column)? {
             conn.execute_batch(add)?;
@@ -94,6 +99,7 @@ impl Store {
     pub fn in_memory() -> rusqlite::Result<Self> {
         let conn = Connection::open_in_memory()?;
         conn.execute_batch(SCHEMA)?;
+        migrate(&conn)?;
         Ok(Self { conn: Mutex::new(conn) })
     }
 
@@ -101,8 +107,8 @@ impl Store {
         let conn = self.conn.lock().unwrap();
         conn.execute(
             "INSERT INTO tasks (url, dir, filename, headers, checksum, connections, speed_limit, priority, state, added_at,
-                                source, https_only)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+                                source, https_only, mirrors)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
             params![
                 info.url,
                 info.dir,
@@ -116,6 +122,7 @@ impl Store {
                 info.added_at,
                 info.source,
                 spec.https_only,
+                serde_json::to_string(&spec.mirrors).unwrap(),
             ],
         )?;
         Ok(conn.last_insert_rowid())
@@ -126,7 +133,7 @@ impl Store {
         self.conn.lock().unwrap().execute(
             "UPDATE tasks SET filename = ?2, speed_limit = ?3, priority = ?4, state = ?5, size = ?6,
                  received = ?7, resumable = ?8, error = ?9, finished_at = ?10,
-                 scan_state = ?11, scan_detail = ?12, scan_at = ?13, url = ?14
+                 scan_state = ?11, scan_detail = ?12, scan_at = ?13, url = ?14, extracted = ?15, needs_login = ?16
              WHERE id = ?1",
             params![
                 info.id,
@@ -143,6 +150,8 @@ impl Store {
                 info.scan.as_ref().map(|r| r.detail.as_str()),
                 info.scan.as_ref().map(|r| r.at),
                 info.url,
+                info.extracted,
+                info.needs_login,
             ],
         )?;
         Ok(())
@@ -163,7 +172,12 @@ impl Store {
 
     /// Forget the saved request headers (cookies, tokens) of one download.
     pub fn clear_headers(&self, id: TaskId) -> rusqlite::Result<()> {
-        self.conn.lock().unwrap().execute("UPDATE tasks SET headers = '[]' WHERE id = ?1", [id])?;
+        self.set_headers(id, &[])
+    }
+
+    pub fn set_headers(&self, id: TaskId, headers: &[(String, String)]) -> rusqlite::Result<()> {
+        let json = serde_json::to_string(headers).unwrap();
+        self.conn.lock().unwrap().execute("UPDATE tasks SET headers = ?2 WHERE id = ?1", params![id, json])?;
         Ok(())
     }
 
@@ -177,7 +191,7 @@ impl Store {
         let mut stmt = conn.prepare(
             "SELECT id, url, dir, filename, headers, checksum, connections, speed_limit, priority, state,
                     size, received, resumable, error, added_at, finished_at, scan_state, scan_detail, scan_at,
-                    source, https_only
+                    source, https_only, mirrors, extracted, needs_login
              FROM tasks ORDER BY id",
         )?;
         let rows = stmt.query_map([], |r| {
@@ -209,6 +223,9 @@ impl Store {
                 has_headers: headers != "[]",
                 scan,
                 source: r.get(19)?,
+                mirrors: serde_json::from_str(&r.get::<_, String>(21)?).unwrap_or_default(),
+                extracted: r.get(22)?,
+                needs_login: r.get(23)?,
             };
             let spec = TaskSpec {
                 filename,
@@ -216,6 +233,7 @@ impl Store {
                 checksum: r.get(5)?,
                 connections: r.get(6)?,
                 https_only: r.get(20)?,
+                mirrors: serde_json::from_str(&r.get::<_, String>(21)?).unwrap_or_default(),
             };
             Ok((info, spec))
         })?;
@@ -286,6 +304,9 @@ mod tests {
             has_headers: false,
             scan: None,
             source: Some("romforge".into()),
+            mirrors: Vec::new(),
+            extracted: None,
+            needs_login: false,
         }
     }
 
@@ -347,6 +368,8 @@ mod tests {
             categories: false,
             quiet_hours: "23:00-07:00".into(),
             quiet_limit: 1024,
+            extract: true,
+            when_done: "suspend".into(),
         };
         store.save_settings(&settings).unwrap();
         assert_eq!(store.load_settings().unwrap(), Some(settings));

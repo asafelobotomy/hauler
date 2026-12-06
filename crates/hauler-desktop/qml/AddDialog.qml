@@ -21,6 +21,7 @@ Kirigami.Dialog {
         connections.value = defaultConnections;
         limit.value = 0;
         priority.value = 0;
+        mirrorsField.text = "";
         paused.checked = false;
         advanced.expanded = false;
         open();
@@ -40,7 +41,9 @@ Kirigami.Dialog {
         for (const url of urls) {
             backend.add(JSON.stringify({
                 url: url,
-                dir: dirField.text || null,
+                // The default folder is left to the daemon, which sorts by type when that is on.
+                dir: dirField.text && (!settings || dirField.text !== settings.download_dir) ? dirField.text : null,
+                mirrors: urls.length === 1 ? mirrorsField.text.split(/\s+/).filter(u => /^https?:\/\/\S+$/i.test(u)) : [],
                 filename: urls.length === 1 && nameField.text ? nameField.text : null,
                 connections: connections.value,
                 limit: limit.value > 0 ? limit.value * 1024 : null,
@@ -175,6 +178,16 @@ Kirigami.Dialog {
                 editable: true
                 textFromValue: v => v === 0 ? qsTr("None") : qsTr("%1 KiB/s").arg(v)
                 valueFromText: t => parseInt(t) || 0
+            }
+            QQC2.TextArea {
+                id: mirrorsField
+
+                visible: advanced.expanded
+                enabled: dialog.urls.length === 1
+                Kirigami.FormData.label: qsTr("Mirrors:")
+                Layout.fillWidth: true
+                placeholderText: qsTr("Other links to the same file, one per line")
+                wrapMode: TextEdit.WrapAnywhere
             }
             QQC2.SpinBox {
                 id: priority

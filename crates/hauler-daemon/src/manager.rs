@@ -18,6 +18,7 @@ use tracing::{info, warn};
 
 use crate::store::{Store, TaskSpec};
 
+mod after;
 mod extras;
 mod history;
 mod ops;
@@ -69,6 +70,8 @@ struct Inner {
     ticks: u64,
     /// Quiet hours are on.
     quiet: bool,
+    /// The "when done" countdown, while it runs.
+    when_done: Option<CancellationToken>,
 }
 
 impl Inner {
@@ -152,6 +155,8 @@ impl Manager {
             categories: true,
             quiet_hours: String::new(),
             quiet_limit: 0,
+            extract: false,
+            when_done: String::new(),
         });
         // A proxy that no longer parses must not keep the daemon from starting.
         let client = engine::client_with_proxy(&settings.proxy).or_else(|e| {
@@ -187,6 +192,7 @@ impl Manager {
                 shutting_down: false,
                 ticks: 0,
                 quiet: false,
+                when_done: None,
             }),
             store,
             client: Mutex::new(client),

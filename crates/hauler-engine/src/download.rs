@@ -19,6 +19,7 @@ use crate::probe::{self, Probe, sanitize_filename};
 use crate::state::ResumeState;
 
 mod files;
+mod mirrors;
 mod retry;
 mod segmented;
 mod stream;
@@ -65,6 +66,8 @@ pub struct Options {
     /// of this one taking `name (1)`: apps that hand hauler a download need it at one exact path.
     /// Another download's `.part` or `.hauler` there is still never shared.
     pub replace: bool,
+    /// Other addresses for the same file; segments are spread across the ones that serve it.
+    pub mirrors: Vec<String>,
 }
 
 impl Default for Options {
@@ -86,6 +89,7 @@ impl Default for Options {
             https_only: false,
             min_free: 0,
             replace: false,
+            mirrors: Vec::new(),
         }
     }
 }
@@ -321,7 +325,8 @@ impl Task {
         let paths = Paths { target, part, state: state_path };
         match mode {
             Mode::Segmented { plan, fresh } => {
-                run_segmented(client, opts, url, probe, paths, file, plan, fresh, progress, cancel).await
+                let sources = mirrors::sources(&client, &opts, &url, &probe).await;
+                run_segmented(client, opts, url, probe, sources, paths, file, plan, fresh, progress, cancel).await
             }
             Mode::Stream => run_stream(client, opts, url, probe, paths, file, progress, cancel).await,
         }

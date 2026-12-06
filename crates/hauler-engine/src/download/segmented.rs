@@ -13,6 +13,7 @@ use tokio_util::sync::CancellationToken;
 use tracing::{debug, info, warn};
 
 use super::files::{Paths, blocking, finish, preallocate};
+use super::mirrors::Source;
 use super::retry::backoff;
 use super::{Options, Outcome, Progress};
 use crate::error::{Error, Result};
@@ -52,9 +53,9 @@ impl Default for WorkerStat {
 struct Shared {
     client: Client,
     opts: Options,
-    url: String,
+    /// Where segments come from: the main address first, then mirrors.
+    sources: Vec<Source>,
     size: u64,
-    validator: Option<String>,
     plan: Mutex<Plan>,
     file: Arc<File>,
     progress: Arc<Progress>,
@@ -76,6 +77,7 @@ pub(super) async fn run_segmented(
     opts: Options,
     url: String,
     probe: Probe,
+    sources: Vec<Source>,
     paths: Paths,
     file: File,
     plan: Plan,
@@ -96,9 +98,8 @@ pub(super) async fn run_segmented(
     let n = opts.connections.max(1);
     let shared = Arc::new(Shared {
         client,
-        url: probe.final_url.clone(),
+        sources,
         size,
-        validator: probe.validator().map(str::to_owned),
         plan: Mutex::new(plan),
         file: Arc::new(file),
         progress,
@@ -237,7 +238,7 @@ async fn worker(id: usize, shared: Arc<Shared>) -> Result<()> {
         let mut failures = 0;
         loop {
             let before = shared.plan.lock().unwrap().segment(seg).received;
-            match fetch(id, seg, &shared).await {
+            match fetch(id, seg, &shared, failures as usize).await {
                 Ok(FetchEnd::Done) => break,
                 Ok(FetchEnd::Restart) => continue,
                 Ok(FetchEnd::Stopped) => {

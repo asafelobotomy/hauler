@@ -72,6 +72,15 @@ impl Error {
         }
     }
 
+    /// Whether the server wants a user name and password (401).
+    pub fn needs_login(&self) -> bool {
+        match self {
+            Error::Status { status, .. } => *status == StatusCode::UNAUTHORIZED,
+            Error::RetriesExhausted { last, .. } => last.needs_login(),
+            _ => false,
+        }
+    }
+
     pub(crate) fn retry_after(&self) -> Option<Duration> {
         match self {
             Error::Status { retry_after, .. } => *retry_after,

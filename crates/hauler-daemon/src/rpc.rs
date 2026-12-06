@@ -3,8 +3,8 @@
 use std::sync::Arc;
 
 use hauler_ipc::{
-    AddParams, IdParams, LimitParams, PriorityParams, RelinkParams, RemoveParams, Request, Response, RpcError,
-    SettingsPatch, method,
+    AddParams, IdParams, LimitParams, LoginParams, PriorityParams, RelinkParams, RemoveParams, Request, Response,
+    RpcError, SettingsPatch, method,
 };
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -148,6 +148,7 @@ async fn call(m: &Arc<Manager>, method: &str, params: Value) -> Result<Value, Rp
         method::STATUS => ok(Ok(m.status())),
         method::SCAN => ok(m.scan(parse::<IdParams>(params)?.id)),
         method::FORGET_HEADERS => ok(Ok(m.forget_headers())),
+        method::LOGIN => ok(m.login(parse::<LoginParams>(params)?).await),
         method::RELINK => {
             let p: RelinkParams = parse(params)?;
             ok(m.relink(p.id, &p.url))

@@ -108,6 +108,7 @@ impl Manager {
     fn start(self: &Arc<Self>, inner: &mut Inner, id: TaskId) {
         let default_connections = inner.settings.connections;
         let (https_only, min_free) = (inner.settings.https_only, inner.settings.min_free);
+        Self::cancel_when_done(inner);
         let entry = inner.tasks.get_mut(&id).unwrap();
         let cancel = CancellationToken::new();
         entry.info.state = TaskState::Running;
@@ -130,6 +131,7 @@ impl Manager {
             min_free,
             // An app handed it over for one exact path: an old file there is replaced.
             replace: in_handoff_lane(&entry.info),
+            mirrors: entry.spec.mirrors.clone(),
             ..engine::Options::default()
         };
         let handle = tokio::spawn(self.clone().drive(
@@ -170,7 +172,7 @@ impl Manager {
             Err(std::io::Error::other(format!("internal error: {msg}")).into())
         });
         self.on_finished(id, result);
-        self.scan_if_enabled(id);
+        self.after_finished(id);
     }
 
     async fn attempt(
@@ -251,6 +253,13 @@ impl Manager {
                 entry.info.state = TaskState::Queued;
                 entry.info.error = Some(format!("{e}; trying again in {} s", delay.as_secs()));
                 entry.retry_at = Some(Instant::now() + delay);
+            }
+            Err(e) if e.needs_login() => {
+                info!("download {id}: the server asks for a login");
+                entry.info.state = TaskState::Failed;
+                entry.info.needs_login = true;
+                entry.info.error = Some("the server asks for a user name and password".into());
+                entry.info.finished_at = Some(now());
             }
             Err(e) => {
                 warn!("[HAULER-005] download {id} failed: {e}");

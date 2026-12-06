@@ -49,7 +49,8 @@ enum ConfigCommand {
         /// One of: max_active, connections, global_limit, download_dir, pause_on_metered, history_days,
         /// scrub_headers, https_only, min_free, scan_downloads, handoff_apps, handoff_browser, handoff_system
         /// (off, headless, window; ask for the browser only), proxy (empty, none, or http://, socks5://...),
-        /// categories, quiet_hours (HH:MM-HH:MM, or empty), quiet_limit (0 holds downloads).
+        /// categories, quiet_hours (HH:MM-HH:MM, or empty), quiet_limit (0 holds downloads), extract,
+        /// when_done (none, suspend, poweroff).
         key: String,
         value: String,
         /// Print what would change, and change nothing.
@@ -79,6 +80,8 @@ const SCHEMA: &[(&str, &str, Option<u64>, Option<u64>)] = &[
     ("categories", "bool", None, None),
     ("quiet_hours", "text", None, None),
     ("quiet_limit", "size", Some(0), None),
+    ("extract", "bool", None, None),
+    ("when_done", "choice", None, None),
 ];
 
 pub async fn run(args: ConfigArgs) -> anyhow::Result<ExitCode> {
@@ -108,6 +111,8 @@ fn values(s: &Settings) -> Value {
         "categories": s.categories,
         "quiet_hours": s.quiet_hours,
         "quiet_limit": s.quiet_limit,
+        "extract": s.extract,
+        "when_done": s.when_done,
     })
 }
 
@@ -140,6 +145,8 @@ async fn show(as_json: bool) -> anyhow::Result<ExitCode> {
     println!("proxy             {}", if s.proxy.is_empty() { "system" } else { &s.proxy });
     println!("categories        {}", s.categories);
     println!("quiet_hours       {}", if s.quiet_hours.is_empty() { "none" } else { &s.quiet_hours });
+    println!("extract           {}", s.extract);
+    println!("when_done         {}", if s.when_done.is_empty() { "none" } else { &s.when_done });
     println!(
         "quiet_limit       {}",
         if s.quiet_limit == 0 { "hold".into() } else { format!("{}/s", HumanBytes(s.quiet_limit)) }
@@ -195,6 +202,14 @@ pub fn patch_for(key: &str, value: &str) -> anyhow::Result<SettingsPatch> {
         "handoff_browser" => p.handoff_browser = Some(handoff(value, true)?),
         "handoff_system" => p.handoff_system = Some(handoff(value, false)?),
         "categories" => p.categories = Some(parse_bool(value)?),
+        "extract" => p.extract = Some(parse_bool(value)?),
+        "when_done" => {
+            p.when_done = Some(match value.trim() {
+                "" | "none" => String::new(),
+                v @ ("suspend" | "poweroff") => v.to_owned(),
+                v => bail!("{v:?} is not none, suspend or poweroff"),
+            })
+        }
         "quiet_limit" => p.quiet_limit = Some(parse_size(value).map_err(anyhow::Error::msg)?),
         "proxy" => {
             let v = value.trim();

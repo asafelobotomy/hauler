@@ -58,9 +58,9 @@ ColumnLayout {
             visible: row.def.kind === "choice"
             model: choice.opts.names
             implicitWidth: 260
-            currentIndex: Math.max(0, choice.opts.keys.indexOf(String(row.saved)))
+            currentIndex: Math.max(0, choice.opts.keys.indexOf(String(row.saved || "none")))
             onActivated: index => {
-                choice.currentIndex = Qt.binding(() => Math.max(0, choice.opts.keys.indexOf(String(row.saved))));
+                choice.currentIndex = Qt.binding(() => Math.max(0, choice.opts.keys.indexOf(String(row.saved || "none"))));
                 row.host.setConfig(row.def.key, choice.opts.keys[index], false);
             }
         }

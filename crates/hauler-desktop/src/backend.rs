@@ -51,6 +51,9 @@ pub mod qobject {
         /// A new address for a download whose link expired; what was downloaded is kept.
         #[qinvokable]
         fn relink(self: &Backend, id: i64, url: &QString);
+        /// The login a server asked for; `remember` keeps it in the keyring.
+        #[qinvokable]
+        fn login(self: &Backend, id: i64, user: &QString, password: &QString, remember: bool);
         /// Have oysterAV scan a completed download's file; the verdict comes back with the task.
         #[qinvokable]
         fn scan(self: &Backend, id: i64);
@@ -125,6 +128,7 @@ enum Command {
     Limit(TaskId, u64),
     Priority(TaskId, i32),
     Relink(TaskId, String),
+    Login(hauler_ipc::LoginParams),
     Scan(TaskId),
     PauseAll,
     ResumeAll,
@@ -199,6 +203,11 @@ impl Backend {
 
     fn relink(&self, id: i64, url: &QString) {
         self.send(Command::Relink(id, url.to_string()));
+    }
+
+    fn login(&self, id: i64, user: &QString, password: &QString, remember: bool) {
+        let (user, password) = (user.to_string(), password.to_string());
+        self.send(Command::Login(hauler_ipc::LoginParams { id, user, password, remember }));
     }
 
     fn pause_all(&self) {
@@ -343,6 +352,7 @@ async fn execute(qt: &CxxQtThread<Backend>, client: &mut Client, cmd: Command) -
             r => drop(r?),
         },
         Command::Relink(id, url) => drop(client.relink(id, &url).await?),
+        Command::Login(p) => drop(client.login(&p).await?),
         Command::Pause(id) => drop(client.pause(id).await?),
         Command::Resume(id) => drop(client.resume(id).await?),
         Command::Remove(id, delete) => client.remove(id, delete).await?,

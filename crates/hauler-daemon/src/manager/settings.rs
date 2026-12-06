@@ -83,6 +83,18 @@ impl Manager {
         if let Some(v) = patch.quiet_limit {
             s.quiet_limit = v;
         }
+        if let Some(v) = patch.extract {
+            s.extract = v;
+        }
+        if let Some(v) = patch.when_done {
+            if !matches!(v.as_str(), "" | "suspend" | "poweroff") {
+                return Err(invalid("when_done must be empty, suspend or poweroff"));
+            }
+            if v != s.when_done {
+                Self::cancel_when_done(&mut inner);
+            }
+            s.when_done = v;
+        }
         self.store.save_settings(&s).map_err(internal)?;
         if let Some(c) = new_client {
             // Downloads already running keep their connections; the next ones use the new proxy.

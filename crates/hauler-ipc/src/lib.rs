@@ -129,6 +129,15 @@ pub struct TaskInfo {
     /// when someone added it in hauler itself.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source: Option<String>,
+    /// Other addresses for the same file; segments are spread across them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub mirrors: Vec<String>,
+    /// The folder a finished archive was unpacked into (the `extract` setting).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub extracted: Option<String>,
+    /// The server asked for a user name and password (401); `login` gives them.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub needs_login: bool,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -158,6 +167,9 @@ pub struct AddParams {
     /// Download it again even when a finished download already has this address and its file.
     #[serde(default)]
     pub again: bool,
+    /// Other addresses for the same file (`--mirror`).
+    #[serde(default)]
+    pub mirrors: Vec<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -250,6 +262,17 @@ pub struct LimitParams {
     pub bytes_per_sec: u64,
 }
 
+/// The user name and password a server asked for (401). `remember` keeps them in the
+/// keyring for that host.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct LoginParams {
+    pub id: TaskId,
+    pub user: String,
+    pub password: String,
+    #[serde(default)]
+    pub remember: bool,
+}
+
 /// A new address for a download whose link expired; the bytes already here are kept.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct RelinkParams {
@@ -285,6 +308,8 @@ pub mod method {
     pub const FORGET_HEADERS: &str = "forget_headers";
     /// Give a paused or failed download a new address (`RelinkParams`), keeping its progress.
     pub const RELINK: &str = "relink";
+    /// Answer a server's request for a login (`LoginParams`) and carry on.
+    pub const LOGIN: &str = "login";
     /// After the reply, the connection carries `event` notifications only.
     pub const SUBSCRIBE: &str = "subscribe";
     pub const EVENT: &str = "event";
@@ -344,44 +369,4 @@ impl RpcError {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn socket_dir_must_be_private() {
-        use std::os::unix::fs::PermissionsExt;
-        let dir = std::env::temp_dir().join(format!("hauler-ipc-test-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir(&dir).unwrap();
-        std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700)).unwrap();
-        assert!(check_private_dir(&dir).is_ok());
-        std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o777)).unwrap();
-        assert!(check_private_dir(&dir).is_err());
-        // Someone else's directory is refused too (unless we are root, as in
-        // CI containers, where / is ours).
-        if uid() != 0 {
-            assert!(check_private_dir(std::path::Path::new("/")).is_err());
-        }
-        std::fs::remove_dir_all(&dir).unwrap();
-    }
-
-    #[test]
-    fn events_are_tagged() {
-        let json = serde_json::to_value(Event::TaskRemoved { id: 7 }).unwrap();
-        assert_eq!(json, serde_json::json!({"kind": "task_removed", "id": 7}));
-    }
-
-    #[test]
-    fn states_round_trip() {
-        for s in [
-            TaskState::Queued,
-            TaskState::Running,
-            TaskState::Paused,
-            TaskState::Waiting,
-            TaskState::Completed,
-            TaskState::Failed,
-        ] {
-            assert_eq!(TaskState::parse(s.as_str()), Some(s));
-        }
-    }
-}
+mod tests;

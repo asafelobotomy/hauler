@@ -102,12 +102,25 @@
       "kind": "size",
       "max": null,
       "min": 0
+    },
+    {
+      "key": "extract",
+      "kind": "bool",
+      "max": null,
+      "min": null
+    },
+    {
+      "key": "when_done",
+      "kind": "choice",
+      "max": null,
+      "min": null
     }
   ],
   "settings": {
     "categories": true,
     "connections": 8,
     "download_dir": "/home/user/Downloads",
+    "extract": false,
     "global_limit": 0,
     "handoff_apps": "headless",
     "handoff_browser": "headless",
@@ -121,6 +134,7 @@
     "quiet_hours": "",
     "quiet_limit": 0,
     "scan_downloads": false,
-    "scrub_headers": false
+    "scrub_headers": false,
+    "when_done": ""
   }
 }

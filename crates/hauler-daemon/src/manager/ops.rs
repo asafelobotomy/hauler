@@ -41,6 +41,16 @@ impl Manager {
             return Err(invalid("connections must be 1 to 32".into()));
         }
 
+        if p.mirrors.len() > 16 {
+            return Err(invalid("at most 16 mirrors".into()));
+        }
+        let mut mirrors: Vec<String> = Vec::new();
+        for m in &p.mirrors {
+            let m = check_url(m).map_err(|e| invalid(format!("mirror: {e}")))?.to_string();
+            if m != url.as_str() && !mirrors.contains(&m) {
+                mirrors.push(m);
+            }
+        }
         if let Some(source) = &p.source
             && !hauler_ipc::is_source(source)
         {
@@ -102,6 +112,9 @@ impl Manager {
             has_headers: false,
             scan: None,
             source: p.source.clone(),
+            mirrors: mirrors.clone(),
+            extracted: None,
+            needs_login: false,
         };
         let spec = TaskSpec {
             filename: info.name.clone(),
@@ -109,6 +122,7 @@ impl Manager {
             checksum: p.checksum,
             connections: p.connections,
             https_only: p.https_only,
+            mirrors,
         };
         info.id = self.store.insert(&info, &spec).map_err(internal)?;
         inner.tasks.insert(info.id, Entry::new(info.clone(), spec));

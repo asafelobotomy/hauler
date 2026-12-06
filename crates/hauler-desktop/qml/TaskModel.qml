@@ -35,7 +35,12 @@ ListModel {
             source: t.source ?? "",
             // What oysterAV said about the finished file: "", scanning, clean, threat or error.
             scanState: t.scan?.state ?? "",
-            scanDetail: t.scan?.detail ?? ""
+            scanDetail: t.scan?.detail ?? "",
+            // The server asked for a user name and password.
+            needsLogin: t.needs_login === true,
+            // The folder a finished archive was unpacked into, "" when not.
+            extracted: t.extracted ?? "",
+            mirrorCount: (t.mirrors ?? []).length
         };
     }
 

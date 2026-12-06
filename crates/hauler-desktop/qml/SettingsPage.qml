@@ -30,7 +30,9 @@ Kirigami.ScrollablePage {
                     categories: categories.checked,
                     quiet_hours: quietHours.text.trim(),
                     quiet_limit: quietLimit.value * 1024,
-                    proxy: proxyField.text.trim()
+                    proxy: proxyField.text.trim(),
+                    extract: extract.checked,
+                    when_done: whenDone.currentValue
                 }));
                 applicationWindow().pageStack.pop();
             }
@@ -91,6 +93,33 @@ Kirigami.ScrollablePage {
         }
         Hint {
             text: qsTr("What you add goes to your Videos, Music, Pictures or Documents folder by its type. Everything else, and what apps hand over, goes to the folder above.")
+        }
+
+        QQC2.Switch {
+            id: extract
+
+            Kirigami.FormData.label: qsTr("Archives:")
+            text: qsTr("Unpack when finished")
+            checked: page.settings.extract === true
+        }
+        Hint {
+            text: qsTr("Zip, 7z, rar and tar files you add are unpacked into a folder beside them, after oysterAV's scan when that is on. The archive stays.")
+        }
+        QQC2.ComboBox {
+            id: whenDone
+
+            Kirigami.FormData.label: qsTr("When all are done:")
+            textRole: "text"
+            valueRole: "value"
+            model: [
+                { value: "", text: qsTr("Do nothing") },
+                { value: "suspend", text: qsTr("Suspend the computer") },
+                { value: "poweroff", text: qsTr("Power off the computer") }
+            ]
+            Component.onCompleted: currentIndex = Math.max(0, indexOfValue(page.settings.when_done ?? ""))
+        }
+        Hint {
+            text: qsTr("Once only: a minute after the last download finishes, with a notification first. It goes back to Do nothing afterwards.")
         }
 
         Kirigami.Separator {
