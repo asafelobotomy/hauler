@@ -7,7 +7,7 @@ codes = "uq/diag/hauler.toml"
 sources = ["crates"]
 
 [uq-theme]
-version = "1.1.0"
+version = "1.2.0"
 files = ["crates/hauler-desktop/cpp/uqkdetheme.h", "crates/hauler-desktop/cpp/uqkdetheme.cpp"]
 
 [uq-loc]

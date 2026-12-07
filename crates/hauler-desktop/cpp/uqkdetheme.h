@@ -1,4 +1,4 @@
-// uq-theme 1.1.0
+// uq-theme 1.2.0
 //
 // For Qt 6 apps that draw with the desktop's own style (Kirigami, qqc2-desktop-style, Fusion,
 // Qt Widgets) instead of a QML Theme singleton: follow uQ's theme through the KDE colour scheme,
