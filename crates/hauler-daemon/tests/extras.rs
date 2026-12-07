@@ -151,6 +151,9 @@ async fn proxy_and_quiet_hours_settings_are_checked() {
     }
     let p = set(SettingsPatch { quiet_hours: Some("23:00-07:00".into()), ..Default::default() });
     assert_eq!(client.set_settings(&p).await.unwrap().quiet_hours, "23:00-07:00");
+    // Off again, or the downloads below wait in the queue when the test runs at night.
+    let p = set(SettingsPatch { quiet_hours: Some(String::new()), ..Default::default() });
+    assert_eq!(client.set_settings(&p).await.unwrap().quiet_hours, "");
 
     // Downloads go through the proxy: one that isn't there fails them, `none` goes direct.
     let server = spawn(ServerConfig { size: MIB, ..Default::default() }).await.unwrap();
