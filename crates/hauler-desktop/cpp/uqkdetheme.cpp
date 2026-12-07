@@ -1,4 +1,4 @@
-// uq-theme 1.1.0 (see uqkdetheme.h)
+// uq-theme 1.2.0 (see uqkdetheme.h)
 #include "uqkdetheme.h"
 
 #include <QColor>
@@ -22,7 +22,9 @@ namespace {
 
 QString themeDir()
 {
-    QString state = qEnvironmentVariable("XDG_STATE_HOME");
+    // Inside a Flatpak ($FLATPAK_ID set) the host's folder, where uQ writes.
+    QString state = qEnvironmentVariable(qEnvironmentVariableIsEmpty("FLATPAK_ID") ? "XDG_STATE_HOME"
+                                                                                  : "HOST_XDG_STATE_HOME");
     if (!QDir::isAbsolutePath(state))
         state = QDir::homePath() + QStringLiteral("/.local/state");
     return state + QStringLiteral("/uq/theme");
