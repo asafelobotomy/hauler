@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Hauler",
   "description": "Hands your downloads to Hauler, uQ's download manager, as its \"From the browser\" setting says.",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "minimum_chrome_version": "120",
   "background": { "service_worker": "background.js" },
   "permissions": ["downloads", "cookies", "nativeMessaging", "notifications"],
