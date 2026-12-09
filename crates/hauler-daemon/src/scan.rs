@@ -91,7 +91,10 @@ pub async fn scan_with(cli: &Path, path: &Path, busy_delay: Duration, tries: u32
         return report(ScanState::Error, "oysterAV is not installed (oyst-cli not found)");
     }
     for attempt in 0..tries.max(1) {
-        let run = Command::new(cli)
+        // Outside haulerd's sandbox: the scan may ask for the administrator password.
+        let argv = crate::outside::argv(cli.as_os_str(), true);
+        let run = Command::new(&argv[0])
+            .args(&argv[1..])
             .args(["scan", "--ndjson"])
             .arg(path)
             .stdin(Stdio::null())

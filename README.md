@@ -197,6 +197,7 @@ Ctrl-C pauses `get`; running the same command again resumes it. Set `HAULER_LOG=
 - **Storage.** SQLite in WAL mode at `$XDG_STATE_HOME/hauler/hauler.db`. Per-segment progress stays in each download's `.hauler` file.
 - **Sleep.** While anything downloads, the daemon holds a logind sleep inhibitor, visible in `systemd-inhibit --list`.
 - **Network.** It follows NetworkManager. Downloads are held while offline, or on a metered connection unless `pause_on_metered` is off, and they resume by themselves.
+- **Sandbox.** Under systemd, `haulerd` runs with no new privileges and a read-only system. Your home folder, removable drives and the temporary folders stay writable, because it saves where you tell it to; the folders that hold keys and sign-ins (`~/.ssh`, `~/.gnupg`, the keyring files, browser profiles, `gh`, cloud and Claude credentials) are hidden from it, and your shell, session and unit files are read-only. The app that opens a finished file and oysterAV's scan start outside the sandbox, through `systemd-run --user`.
 - **Logs.** Under systemd they go to the journal (`journalctl --user -u hauler`). Started by the desktop app, they go to `$XDG_STATE_HOME/hauler/haulerd.log`, with the previous run's in `haulerd.log.old`. `HAULER_LOG=debug` shows more.
 - **Session bus.** While it runs, it owns `org.hauler.Hauler1` on the session bus (see below).
 - **Idle cost.** About 11 MB of memory, and no timers run while nothing is downloading.
