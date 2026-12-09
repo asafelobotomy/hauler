@@ -30,6 +30,8 @@ jobs:
       version: ${{ steps.v.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - id: v
         run: |
           crate=$(cargo pkgid -p hauler-cli | sed 's/.*[#@]//')
@@ -54,6 +56,8 @@ jobs:
             qt6-base qt6-declarative kirigami kitemmodels qqc2-desktop-style hicolor-icon-theme
           useradd -m builder
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Build package
         env:
           VERSION: ${{ needs.version.outputs.version }}
