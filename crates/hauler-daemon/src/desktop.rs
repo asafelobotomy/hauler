@@ -377,9 +377,11 @@ async fn open_path(conn: &zbus::Connection, path: &Path, action: &str) {
 
 /// Open `path` with the desktop's default app, reaping the helper when it
 /// exits so it never lingers as a zombie. It gets none of the socket
-/// activation variables meant for us.
+/// activation variables meant for us, and runs outside haulerd's sandbox.
 fn xdg_open(path: &Path) {
-    let child = std::process::Command::new("xdg-open")
+    let argv = crate::outside::argv("xdg-open".as_ref(), false);
+    let child = std::process::Command::new(&argv[0])
+        .args(&argv[1..])
         .arg(path)
         .env_remove("LISTEN_PID")
         .env_remove("LISTEN_FDS")

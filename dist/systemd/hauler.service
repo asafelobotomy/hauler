@@ -11,5 +11,39 @@ Restart=on-failure
 # Give running downloads time to flush and save their progress.
 TimeoutStopSec=15
 
+# The sandbox. haulerd reads what servers send it, so it gets no more of the machine than a
+# download manager needs. It saves wherever you tell it to, so your home folder, removable
+# drives and the temporary folders stay writable; the system does not, and the places that
+# hold keys and sign-ins are not there for it at all. The app that opens a finished file and
+# oysterAV's scan are started outside this sandbox (systemd-run --user; see
+# crates/hauler-daemon/src/outside.rs).
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=%h -/run/media -/media -/mnt -/tmp -/var/tmp
+InaccessiblePaths=-%h/.ssh -%h/.gnupg -%h/.local/share/keyrings -%h/.password-store
+InaccessiblePaths=-%h/.config/gh -%h/.git-credentials -%h/.netrc -%h/.aws -%h/.kube -%h/.docker
+InaccessiblePaths=-%h/.mozilla -%h/.thunderbird -%h/.config/BraveSoftware -%h/.config/chromium
+InaccessiblePaths=-%h/.config/google-chrome -%h/.config/vivaldi -%h/.claude -%h/.claude.json
+# Units it must not be able to rewrite (its own included).
+ReadOnlyPaths=-%h/.config/systemd -%h/.config/autostart -%h/.config/environment.d
+ReadOnlyPaths=-%h/.bashrc -%h/.bash_profile -%h/.profile -%h/.zshrc -%h/.zshenv -%h/.config/fish
+ReadOnlyPaths=-%h/.config/hypr -%h/.config/uq -%h/.local/bin
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+PrivateDevices=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+# Unix: its socket and D-Bus (notifications, the keyring, sleep). Netlink: network changes.
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+
 [Install]
 Also=hauler.socket
