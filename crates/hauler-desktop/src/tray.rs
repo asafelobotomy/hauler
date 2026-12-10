@@ -4,6 +4,21 @@
 
 use std::path::PathBuf;
 
+use cxx_qt_lib::QString;
+
+use crate::backend::Backend;
+
+/// The tray calls QML makes on the backend.
+impl Backend {
+    pub(crate) fn tray_icon(&self, colour: &QString) -> QString {
+        QString::from(&icon_url(&colour.to_string()))
+    }
+
+    pub(crate) fn tray_host_ready(&self) -> bool {
+        crate::app::ffi::hauler_tray_host_ready()
+    }
+}
+
 const MARK: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="COLOUR" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
 <path d="M3 2h2.5l3.4 15H22"/><circle cx="9" cy="20" r="1.8"/><rect x="10.5" y="10" width="10" height="7" rx="1"/>
 <rect x="12" y="2" width="7" height="4.6" rx="1"/><path d="M15.5 12v3m-1.5-1.5 1.5 1.5 1.5-1.5"/></svg>

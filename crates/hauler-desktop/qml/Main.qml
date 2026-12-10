@@ -15,9 +15,15 @@ Kirigami.ApplicationWindow {
     // The tray mark's colour: the window's text colour, which follows uQ's theme live.
     readonly property color trayColour: Kirigami.Theme.textColor
 
+    // A tray is up to take Hauler's icon. At login uQ's bar can come up after Hauler, so the icon
+    // is only made once it is: made earlier, Plasma's tray library gives up on the tray ("SNI
+    // unavailable") until the bar appears.
+    property bool trayHost: backend.trayHostReady()
+    readonly property bool trayAvailable: trayLoader.item ? trayLoader.item.available : false
+
     title: "Hauler"
-    // With --minimized, start in the tray (if there is one).
-    visible: !(backend.startHidden && tray.available)
+    // With --minimized, start in the tray. Without one yet, the window waits for it (trayWait).
+    visible: !backend.startHidden
     width: Kirigami.Units.gridUnit * 48
     height: Kirigami.Units.gridUnit * 32
     minimumWidth: Kirigami.Units.gridUnit * 22
@@ -45,7 +51,7 @@ Kirigami.ApplicationWindow {
 
     // Closing the window keeps downloads going; the tray brings it back.
     onClosing: close => {
-        if (tray.available && !root.quitting) {
+        if (root.trayAvailable && !root.quitting) {
             close.accepted = false;
             root.hide();
         } else {
@@ -180,60 +186,91 @@ Kirigami.ApplicationWindow {
         onActivated: root.quit()
     }
 
-    Platform.SystemTrayIcon {
-        id: tray
+    // Look for the tray twice a second for 30 seconds. With --minimized and still no tray by then,
+    // the window opens, so Hauler is never left running out of sight.
+    Timer {
+        id: trayWait
 
-        visible: true
-        // Hauler's own mark (a hand truck hauling a stack of downloads) in the theme's text colour;
-        // the themed download icon only if it can't be written.
-        readonly property string mark: backend.trayIcon(root.trayColour.toString())
-        icon.source: mark
-        icon.name: mark ? "" : "folder-download"
-        tooltip: root.runningCount > 0
-            ? qsTr("Hauler: %1 downloading, %2").arg(root.runningCount).arg(Fmt.speed(root.totalSpeed))
-            : qsTr("Hauler")
+        property int ticks: 0
 
-        onActivated: reason => {
-            if (reason === Platform.SystemTrayIcon.Context)
-                return;
-            if (root.visible && root.active)
-                root.hide();
-            else
+        interval: 500
+        repeat: true
+        running: !root.trayHost
+        onTriggered: {
+            root.trayHost = backend.trayHostReady();
+            if (!root.trayHost && ++ticks === 60 && backend.startHidden && !root.visible)
                 root.showWindow();
         }
+    }
 
-        menu: Platform.Menu {
-            Platform.MenuItem {
-                text: qsTr("Open Hauler")
-                onTriggered: root.showWindow()
-            }
-            Platform.MenuItem {
-                text: qsTr("Hide Window")
-                visible: root.visible
-                onTriggered: root.hide()
-            }
-            Platform.MenuItem {
-                text: qsTr("Add Download…")
-                onTriggered: {
+    Loader {
+        id: trayLoader
+
+        active: root.trayHost
+        sourceComponent: trayIcon
+    }
+
+    Component {
+        id: trayIcon
+
+        Platform.SystemTrayIcon {
+            visible: true
+            // Hauler's own mark (a hand truck hauling a stack of downloads) in the theme's text colour;
+            // the themed download icon only if it can't be written.
+            readonly property string mark: backend.trayIcon(root.trayColour.toString())
+            icon.source: mark
+            icon.name: mark ? "" : "folder-download"
+            tooltip: root.runningCount > 0
+                ? qsTr("Hauler: %1 downloading, %2").arg(root.runningCount).arg(Fmt.speed(root.totalSpeed))
+                : qsTr("Hauler")
+
+            onActivated: reason => {
+                if (reason === Platform.SystemTrayIcon.Context)
+                    return;
+                if (root.visible && root.active)
+                    root.hide();
+                else
                     root.showWindow();
-                    root.openAdd("");
+            }
+
+            menu: Platform.Menu {
+                // Plasma's tray integration shows the menu's QMenu as a popup whenever this is true,
+                // with nothing to anchor it to ("Failed to create grabbing popup" on Wayland). The
+                // tray asks for the menu over D-Bus and draws it itself, so it is never shown here.
+                visible: false
+
+                Platform.MenuItem {
+                    text: qsTr("Open Hauler")
+                    onTriggered: root.showWindow()
                 }
-            }
-            Platform.MenuSeparator {}
-            Platform.MenuItem {
-                text: qsTr("Pause All")
-                enabled: backend.connected
-                onTriggered: backend.pauseAll()
-            }
-            Platform.MenuItem {
-                text: qsTr("Resume All")
-                enabled: backend.connected
-                onTriggered: backend.resumeAll()
-            }
-            Platform.MenuSeparator {}
-            Platform.MenuItem {
-                text: qsTr("Quit")
-                onTriggered: root.quit()
+                Platform.MenuItem {
+                    text: qsTr("Hide Window")
+                    visible: root.visible
+                    onTriggered: root.hide()
+                }
+                Platform.MenuItem {
+                    text: qsTr("Add Download…")
+                    onTriggered: {
+                        root.showWindow();
+                        root.openAdd("");
+                    }
+                }
+                Platform.MenuSeparator {}
+                Platform.MenuItem {
+                    text: qsTr("Pause All")
+                    enabled: backend.connected
+                    onTriggered: backend.pauseAll()
+                }
+                Platform.MenuItem {
+                    text: qsTr("Resume All")
+                    enabled: backend.connected
+                    onTriggered: backend.resumeAll()
+                }
+                Platform.MenuSeparator {}
+                Platform.MenuItem {
+                    text: qsTr("Quit")
+                    onTriggered: root.quit()
+                }
             }
         }
     }

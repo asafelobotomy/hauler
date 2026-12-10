@@ -3,6 +3,8 @@
 #include "hauler-desktop/cpp/uqwheel.h"
 
 #include <QClipboard>
+#include <QDBusConnection>
+#include <QDBusConnectionInterface>
 #include <QGuiApplication>
 #include <QDir>
 #include <QFile>
@@ -83,4 +85,12 @@ bool hauler_qml_style_installed(rust::Str name)
 void hauler_copy_text(rust::Str text)
 {
     QGuiApplication::clipboard()->setText(toQString(text));
+}
+
+bool hauler_tray_host_ready()
+{
+    // The StatusNotifierWatcher is the tray's registry: uQ's bar (or Plasma's panel) owns it.
+    const QDBusConnection bus = QDBusConnection::sessionBus();
+    return bus.isConnected() && bus.interface()
+        && bus.interface()->isServiceRegistered(QStringLiteral("org.kde.StatusNotifierWatcher"));
 }

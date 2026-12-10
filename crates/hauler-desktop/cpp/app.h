@@ -16,3 +16,6 @@ rust::String hauler_icon_for_file(rust::Str name);
 void hauler_copy_text(rust::Str text);
 // Whether a QML style module (`org.kde.desktop`) is installed in the QML import paths.
 bool hauler_qml_style_installed(rust::Str name);
+// Whether a tray is there to take an icon: something owns org.kde.StatusNotifierWatcher on the
+// session bus. At login uQ's bar can come up after Hauler.
+bool hauler_tray_host_ready();
