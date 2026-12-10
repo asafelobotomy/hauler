@@ -11,17 +11,17 @@ use std::process::Stdio;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use hauler_ipc::{ScanReport, ScanState};
-use serde_json::Value;
 use tokio::process::Command;
 
-const DEFAULT_CLI: &str = "/usr/bin/oyst-cli";
+use crate::uq_handoff::{self, ScanAnswer};
+
 /// oysterAV runs one job at a time; when it is busy, ask again this often, this many times.
-const BUSY_DELAY: Duration = Duration::from_secs(10);
-const BUSY_TRIES: u32 = 30;
+const BUSY_DELAY: Duration = uq_handoff::OYST_BUSY_DELAY;
+const BUSY_TRIES: u32 = uq_handoff::OYST_BUSY_TRIES;
 
 /// `$HAULER_OYST_CLI` (for tests and odd installs), else `/usr/bin/oyst-cli`.
 pub fn oyst_cli() -> PathBuf {
-    std::env::var_os("HAULER_OYST_CLI").map(PathBuf::from).unwrap_or_else(|| DEFAULT_CLI.into())
+    uq_handoff::oyst_cli("HAULER_OYST_CLI")
 }
 
 fn now() -> i64 {
@@ -40,38 +40,13 @@ enum Answer {
     Busy,
 }
 
-/// Reads the result line (the last `event: result`) and the exit code.
+/// Reads the result line and the exit code (uQ's uq-handoff kit).
 fn read_answer(code: Option<i32>, stdout: &str, stderr: &str) -> Answer {
-    if code == Some(3) {
-        return Answer::Busy;
-    }
-    let result: Option<Value> = stdout
-        .lines()
-        .filter_map(|l| serde_json::from_str::<Value>(l).ok())
-        .rfind(|v| v.get("event").and_then(Value::as_str) == Some("result"));
-    let Some(result) = result else {
-        let why = stderr.lines().find(|l| !l.trim().is_empty()).unwrap_or("oysterAV gave no result");
-        return Answer::Done(ScanState::Error, why.trim().chars().take(300).collect());
-    };
-    let mut threats: Vec<&str> = Vec::new();
-    for f in result.get("findings").and_then(Value::as_array).into_iter().flatten() {
-        let name = f.get("threat_name").and_then(Value::as_str).unwrap_or("unknown threat");
-        if !threats.contains(&name) {
-            threats.push(name);
-        }
-    }
-    if !threats.is_empty() {
-        return Answer::Done(ScanState::Threat, threats.join(", "));
-    }
-    let problem = result
-        .get("pack_errors")
-        .and_then(Value::as_array)
-        .and_then(|e| e.first())
-        .and_then(|e| e.get("error").and_then(Value::as_str));
-    match (problem, result.get("clean").and_then(Value::as_bool), code) {
-        (Some(p), _, _) => Answer::Done(ScanState::Error, p.chars().take(300).collect()),
-        (None, Some(true), Some(0)) => Answer::Done(ScanState::Clean, String::new()),
-        _ => Answer::Done(ScanState::Error, "oysterAV could not finish the scan".into()),
+    match uq_handoff::read_scan(code, stdout, stderr) {
+        ScanAnswer::Busy => Answer::Busy,
+        ScanAnswer::Clean => Answer::Done(ScanState::Clean, String::new()),
+        a @ ScanAnswer::Threats(_) => Answer::Done(ScanState::Threat, a.threat_names()),
+        ScanAnswer::Failed(why) => Answer::Done(ScanState::Error, why),
     }
 }
 
@@ -88,7 +63,7 @@ pub async fn scan_with(cli: &Path, path: &Path, busy_delay: Duration, tries: u32
         return report(ScanState::Error, "the file is no longer there");
     }
     if !cli.exists() {
-        return report(ScanState::Error, "oysterAV is not installed (oyst-cli not found)");
+        return report(ScanState::Error, uq_handoff::OYST_MISSING);
     }
     for attempt in 0..tries.max(1) {
         // Outside haulerd's sandbox: the scan may ask for the administrator password.
@@ -146,7 +121,7 @@ mod tests {
     async fn missing_scanner_and_file_are_errors_not_panics() {
         let r = scan_with(Path::new("/nonexistent/oyst-cli"), Path::new("/etc/hostname"), Duration::ZERO, 1).await;
         assert_eq!(r.state, ScanState::Error);
-        assert!(r.detail.contains("not installed"), "{r:?}");
+        assert!(r.detail.contains("isn't installed"), "{r:?}");
         let r = scan_with(Path::new("/bin/true"), Path::new("/nonexistent/file"), Duration::ZERO, 1).await;
         assert!(r.detail.contains("no longer there"), "{r:?}");
         let r = scan_with(Path::new("/bin/true"), Path::new("relative"), Duration::ZERO, 1).await;

@@ -18,6 +18,9 @@ mod scan;
 mod socket;
 pub mod store;
 mod system;
+// uQ's uq-handoff kit (vendored unchanged): how oysterAV's scan answer reads.
+#[allow(dead_code)]
+#[rustfmt::skip] mod uq_handoff;
 
 pub use manager::{Manager, check_url, default_download_dir};
 

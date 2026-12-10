@@ -1,4 +1,5 @@
 .pragma library
+.import "uq-page.js" as UqPage
 // What the Downloads page knows that isn't layout: reading what `hauler --json` prints, wording what it
 // says, and checking what the page may send. No Qt calls, so Node can test it (tests/uq/logic.test.mjs).
 // Names and addresses come from servers: they are only ever shown as plain text and cut to length.
@@ -81,20 +82,19 @@ var FILTERS = [
 ];
 
 function clip(value) {
-    var text = String(value === undefined || value === null ? "" : value);
-    return text.length > MAX_TEXT ? text.slice(0, MAX_TEXT - 1) + "…" : text;
+    return UqPage.clip(value, MAX_TEXT);
 }
 
 function isObject(v) {
-    return v !== null && typeof v === "object" && !Array.isArray(v);
+    return UqPage.isObject(v);
 }
 
 function plural(n, one, many) {
-    return n + " " + (n === 1 ? one : many);
+    return UqPage.plural(n, one, many);
 }
 
 function isCancelled(result) {
-    return !!result && result.cancelled === true;
+    return UqPage.isCancelled(result);
 }
 
 /// Why `args` can't be sent to `command` ("" when they can), by the patterns of page.toml.
@@ -138,12 +138,7 @@ function outcome(result, doing) {
 }
 
 function withNote(notes, key, note) {
-    var next = Object.assign({}, notes);
-    if (note === null)
-        delete next[key];
-    else
-        next[key] = note;
-    return next;
+    return UqPage.withNote(notes, key, note);
 }
 
 // ---- Sizes and times ---------------------------------------------------------------------------
