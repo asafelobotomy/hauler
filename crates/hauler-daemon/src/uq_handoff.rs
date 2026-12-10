@@ -14,13 +14,16 @@ use serde_json::Value;
 /// oysterAV's command-line program and the package that installs it.
 pub const OYST_CLI: &str = "/usr/bin/oyst-cli";
 pub const OYST_PACKAGE: &str = "oysterav";
-/// `oyst-cli scan` exit codes: clean, threats found, another oysterAV job is running.
+/// `oyst-cli scan` exit codes (oysterAV's docs/cli/gui-contract.md): clean, threats found, an
+/// error, another oysterAV job is running, the required pack (ClamAV) is missing.
 pub const OYST_CLEAN: i32 = 0;
 pub const OYST_THREATS: i32 = 1;
+pub const OYST_ERROR: i32 = 2;
 pub const OYST_BUSY: i32 = 3;
+pub const OYST_NO_PACK: i32 = 5;
 /// oysterAV runs one job at a time: when busy, ask again this often, this many times (5 min).
-pub const OYST_BUSY_DELAY: Duration = Duration::from_secs(10);
-pub const OYST_BUSY_TRIES: u32 = 30;
+pub const OYST_BUSY_DELAY: Duration = Duration::from_secs(5);
+pub const OYST_BUSY_TRIES: u32 = 60;
 
 /// What the person is told when oysterAV isn't installed.
 pub const OYST_MISSING: &str = "oysterAV isn't installed (oyst-cli not found; package: oysterav)";
@@ -68,23 +71,26 @@ fn clip(s: &str) -> String {
     s.trim().chars().take(300).collect()
 }
 
-/// Reads a finished `oyst-cli scan --ndjson` run: its exit code, stdout and stderr.
+/// Reads a finished `oyst-cli scan --ndjson` run: its exit code, stdout and stderr. Only exit 0
+/// with `clean: true` is clean; exit 1 is threats even when none is named; anything else could
+/// not check, never clean. The reason shown is the first stderr line, else the first pack error.
 pub fn read_scan(code: Option<i32>, stdout: &str, stderr: &str) -> ScanAnswer {
-    if code == Some(OYST_BUSY) {
-        return ScanAnswer::Busy;
+    let first_err = stderr.lines().find(|l| !l.trim().is_empty());
+    match code {
+        Some(OYST_BUSY) => return ScanAnswer::Busy,
+        Some(OYST_NO_PACK) => {
+            let why =
+                first_err.unwrap_or("oysterAV has no ClamAV yet (its required pack is missing)");
+            return ScanAnswer::Failed(clip(why));
+        }
+        _ => {}
     }
     let result = stdout
         .lines()
         .filter_map(|l| serde_json::from_str::<Value>(l).ok())
-        .rfind(|v| v.get("event").and_then(Value::as_str) == Some("result"));
-    let Some(result) = result else {
-        let why = stderr
-            .lines()
-            .find(|l| !l.trim().is_empty())
-            .unwrap_or("oysterAV gave no result");
-        return ScanAnswer::Failed(clip(why));
-    };
-    let found: Vec<Finding> = result
+        .rfind(|v| v.get("event").and_then(Value::as_str) == Some("result"))
+        .unwrap_or(Value::Null);
+    let mut found: Vec<Finding> = result
         .get("findings")
         .and_then(Value::as_array)
         .into_iter()
@@ -102,18 +108,31 @@ pub fn read_scan(code: Option<i32>, stdout: &str, stderr: &str) -> ScanAnswer {
                 .to_string(),
         })
         .collect();
+    if code == Some(OYST_THREATS) && found.is_empty() {
+        found.push(Finding {
+            path: String::new(),
+            threat: "unknown threat".into(),
+        });
+    }
     if !found.is_empty() {
         return ScanAnswer::Threats(found);
     }
-    let problem = result
+    let pack_error = result
         .get("pack_errors")
         .and_then(Value::as_array)
         .and_then(|e| e.first())
         .and_then(|e| e.get("error").and_then(Value::as_str));
-    match (problem, result.get("clean").and_then(Value::as_bool), code) {
-        (Some(p), _, _) => ScanAnswer::Failed(clip(p)),
-        (None, Some(true), Some(OYST_CLEAN)) => ScanAnswer::Clean,
-        _ => ScanAnswer::Failed("oysterAV could not finish the scan".into()),
+    if pack_error.is_none()
+        && code == Some(OYST_CLEAN)
+        && result.get("clean").and_then(Value::as_bool) == Some(true)
+    {
+        return ScanAnswer::Clean;
+    }
+    let why = first_err.or(pack_error);
+    match (why, result.is_null()) {
+        (Some(w), _) => ScanAnswer::Failed(clip(w)),
+        (None, true) => ScanAnswer::Failed("oysterAV gave no result".into()),
+        (None, false) => ScanAnswer::Failed("oysterAV could not finish the scan".into()),
     }
 }
 
