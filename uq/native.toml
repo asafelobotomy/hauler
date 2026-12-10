@@ -25,3 +25,7 @@ files = ["crates/hauler-desktop/cpp/uqwheel.h", "crates/hauler-desktop/cpp/uqwhe
 [uq-copy]
 version = "1.0.0"
 files = ["crates/hauler-desktop/qml/UqCopyAction.qml"]
+
+[uq-handoff]
+version = "1.0.0"
+files = ["crates/hauler-daemon/src/uq_handoff.rs"]
