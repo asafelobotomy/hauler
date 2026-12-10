@@ -29,3 +29,7 @@ files = ["crates/hauler-desktop/qml/UqCopyAction.qml"]
 [uq-handoff]
 version = "1.0.0"
 files = ["crates/hauler-daemon/src/uq_handoff.rs"]
+
+[uq-page]
+version = "1.0.0"
+files = ["uq/pages/hauler/uq-page.js"]
