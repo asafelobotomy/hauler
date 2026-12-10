@@ -23,6 +23,7 @@ fn main() {
     .qt_module("Quick")
     .qt_module("QuickControls2")
     .qt_module("Widgets")
+    .qt_module("DBus")
     .files(["src/backend.rs", "src/app.rs"])
     .cpp_file("cpp/app.cpp")
     .cpp_file("cpp/theme.cpp")

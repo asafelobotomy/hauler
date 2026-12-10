@@ -13,5 +13,6 @@ pub mod ffi {
         fn hauler_icon_for_file(name: &str) -> String;
         fn hauler_qml_style_installed(name: &str) -> bool;
         fn hauler_copy_text(text: &str);
+        fn hauler_tray_host_ready() -> bool;
     }
 }

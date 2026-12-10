@@ -78,6 +78,9 @@ pub mod qobject {
         /// A file URL of Hauler's tray mark drawn in `colour` (`#rrggbb`), or "".
         #[qinvokable]
         fn tray_icon(self: &Backend, colour: &QString) -> QString;
+        /// Whether a tray is up to take Hauler's icon (see `cpp/app.cpp`).
+        #[qinvokable]
+        fn tray_host_ready(self: &Backend) -> bool;
 
         /// The full task list, after (re)connecting.
         #[qsignal]
@@ -106,7 +109,7 @@ pub mod qobject {
     impl cxx_qt::Initialize for Backend {}
 }
 
-use qobject::Backend;
+pub use qobject::Backend;
 
 #[derive(Default)]
 pub struct BackendRust {
@@ -239,10 +242,6 @@ impl Backend {
 
     fn copy_text(&self, text: &QString) {
         crate::app::ffi::hauler_copy_text(&text.to_string());
-    }
-
-    fn tray_icon(&self, colour: &QString) -> QString {
-        QString::from(&crate::tray::icon_url(&colour.to_string()))
     }
 }
 
