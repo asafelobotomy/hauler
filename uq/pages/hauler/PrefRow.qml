@@ -11,7 +11,7 @@ ColumnLayout {
     id: row
 
     property var host
-    /// {key, label, kind, min, max, help} from Logic.PREFS; a text row also has pattern and hint.
+    /// {key, label, icon, kind, min, max, help} from Logic.PREFS; a text row also has pattern and hint.
     property var def
     property string settingId: ""
     readonly property var saved: row.host ? row.host.setting(row.def.key) : undefined
@@ -37,6 +37,7 @@ ColumnLayout {
     SettingRow {
         settingId: row.settingId
         label: row.def.label
+        iconName: row.def.icon || ""
         highlight: row.host ? row.host.highlight : ""
         enabled: !!row.host && !row.host.busy && row.saved !== undefined
         Layout.fillWidth: true

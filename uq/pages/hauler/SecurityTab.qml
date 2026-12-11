@@ -34,6 +34,7 @@ SettingsTab {
             objectName: "https-only"
             settingId: "https-only"
             label: "Only allow https"
+            iconName: "security-high"
             highlight: tab.host ? tab.host.highlight : ""
             visible: tab.configured
             enabled: !!tab.host && !tab.host.busy
@@ -64,6 +65,7 @@ SettingsTab {
             objectName: "scan-downloads"
             settingId: "scan-downloads"
             label: "Scan downloads with oysterAV"
+            iconName: "security-medium"
             highlight: tab.host ? tab.host.highlight : ""
             visible: tab.configured
             enabled: !!tab.host && !tab.host.busy
@@ -113,6 +115,7 @@ SettingsTab {
             objectName: "scrub-headers"
             settingId: "saved-logins"
             label: "Forget them when a download completes"
+            iconName: "edit-clear-history"
             highlight: tab.host ? tab.host.highlight : ""
             visible: tab.configured
             enabled: !!tab.host && !tab.host.busy

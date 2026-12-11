@@ -45,6 +45,7 @@ SettingsTab {
         SettingRow {
             settingId: "history"
             label: tab.loaded ? Logic.historyLine(tab.rows) : ""
+            iconName: "view-history"
             highlight: tab.host ? tab.host.highlight : ""
             visible: tab.loaded
             Layout.fillWidth: true
@@ -121,6 +122,7 @@ SettingsTab {
         SettingRow {
             settingId: "retention"
             label: "Forget finished downloads after"
+            iconName: "edit-clear-history"
             highlight: tab.host ? tab.host.highlight : ""
             enabled: !!tab.host && !tab.host.busy && tab.host.config !== null && tab.host.config.ok
             Layout.fillWidth: true

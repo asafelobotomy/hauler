@@ -35,18 +35,18 @@ var PATTERNS = {
 
 // Settings of the Preferences tab, in order. `kind`: int, size (bytes, "5M"), bool.
 var PREFS = [
-    { key: "max_active", label: "Downloads at once", kind: "int", min: 1, max: 0, help: "More wait in the queue and start as others finish." },
-    { key: "connections", label: "Connections per download", kind: "int", min: 1, max: 32, help: "Used when a download doesn't say. More is faster on slow servers, and some refuse many." },
-    { key: "global_limit", label: "Speed limit for all downloads", kind: "size", min: 0, max: 0, help: "Shared by every download, like 2M for 2 MiB a second. 0 means no limit." },
-    { key: "categories", label: "Sort by type", kind: "bool", help: "Videos, music, pictures and documents you add go to your Videos, Music, Pictures and Documents folders. Everything else, and what apps hand over, goes to the download folder." },
-    { key: "extract", label: "Unpack archives", kind: "bool", help: "Zip, 7z, rar and tar files you add are unpacked into a folder beside them once they finish, after oysterAV's scan when that is on. The archive stays." },
-    { key: "when_done", label: "When all downloads finish", kind: "choice", choices: "when_done", help: "Once only: a minute after the last download finishes, with a notification first. It turns itself back to Nothing." },
-    { key: "quiet_hours", label: "Quiet hours", kind: "text", pattern: "^(|([01][0-9]|2[0-3]):[0-5][0-9]-([01][0-9]|2[0-3]):[0-5][0-9])$", hint: "Use two times like 23:00-07:00, or leave it empty for none.", help: "During these hours the quiet speed limit applies. Leave it empty for none." },
-    { key: "quiet_limit", label: "Quiet hours speed", kind: "size", min: 0, max: 0, help: "Like 500K. 0 holds what you add until quiet hours end; downloads apps hand over still run." },
-    { key: "proxy", label: "Proxy", kind: "text", pattern: "^(|none|(https?|socks5h?)://[^\\x00-\\x20\\x7f]{1,500})$", hint: "Use an address like socks5://127.0.0.1:9050 or http://proxy:3128, none, or leave it empty.", help: "Empty follows the system's proxy. none goes direct. socks5h:// also sends name lookups through the proxy." },
-    { key: "pause_on_metered", label: "Pause on a metered connection", kind: "bool", help: "Holds downloads on a connection NetworkManager calls metered, and resumes them by themselves." },
-    { key: "handoff_apps", label: "Downloads from other apps", kind: "choice", choices: "apps", help: "Bindle, romforge, appOFholding and other apps hand their downloads to Hauler. They run beside the queue, so they never wait behind big downloads. Off: each app downloads by itself." },
-    { key: "handoff_browser", label: "Downloads from the browser", kind: "choice", choices: "browser", help: "Downloads Hauler's browser extension takes over. Off leaves them to the browser." }
+    { key: "max_active", label: "Downloads at once", icon: "view-list-details", kind: "int", min: 1, max: 0, help: "More wait in the queue and start as others finish." },
+    { key: "connections", label: "Connections per download", icon: "network-connect", kind: "int", min: 1, max: 32, help: "Used when a download doesn't say. More is faster on slow servers, and some refuse many." },
+    { key: "global_limit", label: "Speed limit for all downloads", icon: "speedometer", kind: "size", min: 0, max: 0, help: "Shared by every download, like 2M for 2 MiB a second. 0 means no limit." },
+    { key: "categories", label: "Sort by type", icon: "folder", kind: "bool", help: "Videos, music, pictures and documents you add go to your Videos, Music, Pictures and Documents folders. Everything else, and what apps hand over, goes to the download folder." },
+    { key: "extract", label: "Unpack archives", icon: "package-x-generic", kind: "bool", help: "Zip, 7z, rar and tar files you add are unpacked into a folder beside them once they finish, after oysterAV's scan when that is on. The archive stays." },
+    { key: "when_done", label: "When all downloads finish", icon: "system-shutdown", kind: "choice", choices: "when_done", help: "Once only: a minute after the last download finishes, with a notification first. It turns itself back to Nothing." },
+    { key: "quiet_hours", label: "Quiet hours", icon: "chronometer", kind: "text", pattern: "^(|([01][0-9]|2[0-3]):[0-5][0-9]-([01][0-9]|2[0-3]):[0-5][0-9])$", hint: "Use two times like 23:00-07:00, or leave it empty for none.", help: "During these hours the quiet speed limit applies. Leave it empty for none." },
+    { key: "quiet_limit", label: "Quiet hours speed", icon: "speedometer", kind: "size", min: 0, max: 0, help: "Like 500K. 0 holds what you add until quiet hours end; downloads apps hand over still run." },
+    { key: "proxy", label: "Proxy", icon: "network-server", kind: "text", pattern: "^(|none|(https?|socks5h?)://[^\\x00-\\x20\\x7f]{1,500})$", hint: "Use an address like socks5://127.0.0.1:9050 or http://proxy:3128, none, or leave it empty.", help: "Empty follows the system's proxy. none goes direct. socks5h:// also sends name lookups through the proxy." },
+    { key: "pause_on_metered", label: "Pause on a metered connection", icon: "network-wireless-hotspot", kind: "bool", help: "Holds downloads on a connection NetworkManager calls metered, and resumes them by themselves." },
+    { key: "handoff_apps", label: "Downloads from other apps", icon: "applications-all", kind: "choice", choices: "apps", help: "Bindle, romforge, appOFholding and other apps hand their downloads to Hauler. They run beside the queue, so they never wait behind big downloads. Off: each app downloads by itself." },
+    { key: "handoff_browser", label: "Downloads from the browser", icon: "internet-web-browser", kind: "choice", choices: "browser", help: "Downloads Hauler's browser extension takes over. Off leaves them to the browser." }
 ];
 
 /// The hand-off modes, as Hauler's `handoff_*` settings name them; "ask" only for the browser.
