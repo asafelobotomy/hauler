@@ -47,6 +47,7 @@ SettingsTab {
         SettingRow {
             settingId: "now"
             label: tab.status !== null && tab.status.ok ? tab.status.line : ""
+            iconName: "go-down"
             highlight: tab.host ? tab.host.highlight : ""
             visible: tab.status !== null && tab.status.ok
             Layout.fillWidth: true
@@ -111,6 +112,7 @@ SettingsTab {
         SettingRow {
             settingId: "add"
             label: "Link"
+            iconName: "insert-link"
             highlight: tab.host ? tab.host.highlight : ""
             enabled: !!tab.host && !tab.host.busy
             Layout.fillWidth: true

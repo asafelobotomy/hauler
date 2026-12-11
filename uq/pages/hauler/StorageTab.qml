@@ -48,6 +48,7 @@ SettingsTab {
         SettingRow {
             settingId: "folder"
             label: "Folder"
+            iconName: "folder-download"
             highlight: tab.host ? tab.host.highlight : ""
             visible: tab.loaded
             enabled: !!tab.host && !tab.host.busy
@@ -101,6 +102,7 @@ SettingsTab {
         SettingRow {
             settingId: "space"
             label: tab.loaded ? tab.storage.freeLine : ""
+            iconName: "drive-harddisk"
             highlight: tab.host ? tab.host.highlight : ""
             Layout.fillWidth: true
         }
@@ -134,6 +136,7 @@ SettingsTab {
         SettingRow {
             settingId: "reserve"
             label: "Always leave free"
+            iconName: "drive-harddisk"
             highlight: tab.host ? tab.host.highlight : ""
             enabled: !!tab.host && !tab.host.busy
             Layout.fillWidth: true
@@ -171,6 +174,7 @@ SettingsTab {
         SettingRow {
             settingId: "leftovers"
             label: tab.loaded ? Logic.plural(tab.storage.leftovers.count, "unfinished download", "unfinished downloads") + ", " + Logic.bytesText(tab.storage.leftovers.bytes) : ""
+            iconName: "edit-clear"
             highlight: tab.host ? tab.host.highlight : ""
             Layout.fillWidth: true
         }
