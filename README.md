@@ -16,7 +16,7 @@ Building the desktop app needs Qt 6 (base and declarative), Kirigami, KItemModel
 
 ## Desktop app
 
-`hauler-desktop` is a Kirigami window onto the daemon. Closing it keeps downloads running; downloads also show up in Plasma's notification area without it.
+`hauler-desktop` is a Kirigami window onto the daemon. Closing it keeps downloads running, and its tray icon shows a small badge with how many are downloading.
 
 - **List.** Shows every download with progress, speed, time left and connections. Filters are All, Active and Finished. Each row has pause, resume, open, open folder and remove; removing asks first, with an option to delete the file. Only files the download itself made are deleted: the finished file, or its `.part` and `.hauler` files.
 - **Details.** Shows a live segment map of which byte ranges are done and which are being fetched. The speed limit and priority can be changed here.
@@ -24,7 +24,7 @@ Building the desktop app needs Qt 6 (base and declarative), Kirigami, KItemModel
 - **Settings.** Downloads at once, connections, total speed limit, folder, and whether to pause on metered connections.
 - **Tray.** Hauler's own mark, a hand truck hauling a stack of downloads, drawn in the theme's text colour. Click to show or hide the window. The menu has Open Hauler, Hide Window, Add Download, pause all, resume all and quit. `--minimized` starts in the tray.
 - **One app.** Starting Hauler again, from the menu or with links, shows the running window and hands it the links instead of opening a second app.
-- **Plasma.** The daemon reports each download to Plasma's job tracker, so progress shows in the notification area. Pause, resume and cancel work from there; cancel removes the download and its partial file. Without a job tracker (GNOME and others), it sends a notification when a download finishes, with Open and Show in Folder actions.
+- **Notifications.** Only problems raise one: a download that fails, needs a login, or that oysterAV finds a threat in. Running and finished downloads stay quiet; their progress is in the window, the tray badge and uQ's Downloads island.
 
 ## Usage
 

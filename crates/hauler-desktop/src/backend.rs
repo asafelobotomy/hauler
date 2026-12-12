@@ -75,9 +75,10 @@ pub mod qobject {
         fn icon_for_file(self: &Backend, name: &QString) -> QString;
         #[qinvokable]
         fn copy_text(self: &Backend, text: &QString);
-        /// A file URL of Hauler's tray mark drawn in `colour` (`#rrggbb`), or "".
+        /// A file URL of Hauler's tray mark drawn in `colour` (`#rrggbb`), with a badge of
+        /// `count` running downloads in `accent`, or "".
         #[qinvokable]
-        fn tray_icon(self: &Backend, colour: &QString) -> QString;
+        fn tray_icon(self: &Backend, colour: &QString, accent: &QString, count: i32) -> QString;
         /// Whether a tray is up to take Hauler's icon (see `cpp/app.cpp`).
         #[qinvokable]
         fn tray_host_ready(self: &Backend) -> bool;

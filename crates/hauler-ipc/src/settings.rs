@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 pub enum Handoff {
     /// Not taken: that source keeps its own downloader.
     Off,
-    /// haulerd takes it quietly; it shows in the list, uQ's Downloads island and a notification.
+    /// haulerd takes it quietly; it shows in the list, the tray badge and uQ's Downloads island.
     #[default]
     Headless,
     /// As headless, and the hauler window opens on it.
