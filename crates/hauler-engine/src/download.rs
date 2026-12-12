@@ -106,7 +106,10 @@ pub fn client() -> Result<Client> {
 /// parallel connections.
 pub fn client_with_proxy(proxy: &str) -> Result<Client> {
     // ring is rustls's crypto here (as in uQ), not aws-lc-rs: no C/CMake build. Installing it
-    // twice is harmless, so every call tries and the first one wins.
+    // twice is harmless, so every call tries and the first one wins. rustls 0.23.48 deprecates
+    // ring's provider only because it lacks post-quantum key exchange; the classical groups it
+    // offers are unchanged, so ring stays until hauler takes on aws-lc-rs's C build.
+    #[allow(deprecated)]
     let _ = rustls::crypto::ring::default_provider().install_default();
     let mut builder = Client::builder()
         .user_agent(concat!("hauler/", env!("CARGO_PKG_VERSION")))
