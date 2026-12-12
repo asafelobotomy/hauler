@@ -215,9 +215,10 @@ Kirigami.ApplicationWindow {
 
         Platform.SystemTrayIcon {
             visible: true
-            // Hauler's own mark (a hand truck hauling a stack of downloads) in the theme's text colour;
-            // the themed download icon only if it can't be written.
-            readonly property string mark: backend.trayIcon(root.trayColour.toString())
+            // Hauler's own mark (a hand truck hauling a stack of downloads) in the theme's text colour,
+            // with a badge of how many are running; the themed download icon only if it can't be written.
+            readonly property string mark: backend.trayIcon(root.trayColour.toString(),
+                Kirigami.Theme.highlightColor.toString(), root.runningCount)
             icon.source: mark
             icon.name: mark ? "" : "folder-download"
             tooltip: root.runningCount > 0

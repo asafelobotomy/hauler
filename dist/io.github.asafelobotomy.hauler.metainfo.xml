@@ -29,6 +29,9 @@
   <project_license>GPL-3.0-or-later</project_license>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.7.0" date="2026-12-12">
+      <description><p>Notifications only for problems: a failed download, one that needs a login, or a threat oysterAV found. The tray icon shows a small badge with how many downloads are running.</p></description>
+    </release>
     <release version="0.6.4" date="2026-12-11">
       <description><p>An icon on every setting row in its uQ Settings page, as uQ's own rows have.</p></description>
     </release>
