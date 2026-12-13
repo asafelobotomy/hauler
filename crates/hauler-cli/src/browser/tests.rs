@@ -6,6 +6,9 @@ fn paths() -> (tempfile::TempDir, Paths) {
     std::fs::create_dir_all(&source).unwrap();
     std::fs::write(source.join("manifest.json"), r#"{"manifest_version":3,"name":"t","version":"1.2.3"}"#).unwrap();
     std::fs::write(source.join("background.js"), "1").unwrap();
+    let firefox = dir.path().join("usr/share/hauler/browser/firefox");
+    std::fs::create_dir_all(&firefox).unwrap();
+    std::fs::write(firefox.join("manifest.json"), r#"{"manifest_version":2,"name":"t","version":"1.2.3"}"#).unwrap();
     let root = dir.path().to_path_buf();
     (dir, Paths { root })
 }
@@ -51,7 +54,68 @@ fn the_crx_zip_holds_the_extension_files() {
 #[test]
 fn the_extension_version_follows_hauler() {
     // Browsers only update a forced extension when its version changes.
-    let manifest = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../browser/chromium/manifest.json");
-    let manifest: serde_json::Value = serde_json::from_slice(&std::fs::read(manifest).unwrap()).unwrap();
-    assert_eq!(manifest["version"], env!("CARGO_PKG_VERSION"));
+    for browser in ["chromium", "firefox"] {
+        let manifest = Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../../browser/{browser}/manifest.json"));
+        let manifest: serde_json::Value = serde_json::from_slice(&std::fs::read(manifest).unwrap()).unwrap();
+        assert_eq!(manifest["version"], env!("CARGO_PKG_VERSION"), "{browser}");
+    }
+}
+
+fn read_json(path: PathBuf) -> serde_json::Value {
+    serde_json::from_slice(&std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))).unwrap()
+}
+
+/// Arch's Firefox, and LibreWolf with its own distribution policies.
+fn firefoxes(p: &Paths) {
+    let ff = p.at("/usr/lib/firefox/distribution");
+    std::fs::create_dir_all(&ff).unwrap();
+    std::fs::write(ff.join("distribution.ini"), "[Global]\nid=archlinux\n").unwrap();
+    let lw = p.at("/usr/lib/librewolf/distribution");
+    std::fs::create_dir_all(&lw).unwrap();
+    std::fs::write(lw.join("policies.json"), r#"{"policies":{"DisableTelemetry":true}}"#).unwrap();
+}
+
+#[test]
+fn arch_firefox_gets_the_unsigned_add_on_in_its_app_folder_and_forks_are_skipped() {
+    let (_dir, p) = paths();
+    firefoxes(&p);
+    install(&p, false).unwrap();
+    let xpi = p.at("/usr/lib/firefox/browser/extensions").join(format!("{}.xpi", firefox::ID));
+    let zip = String::from_utf8_lossy(&std::fs::read(&xpi).unwrap()).into_owned();
+    assert!(zip.contains(r#""manifest_version":2"#) && zip.contains("background.js"), "Firefox's own manifest");
+    let policies = read_json(p.at("/etc/firefox/policies/policies.json"));
+    assert_eq!(policies["policies"]["Extensions"]["Locked"][0], firefox::ID);
+    assert!(!p.at("/etc/librewolf/policies/policies.json").exists(), "LibreWolf needs a signed add-on");
+    let host = read_json(p.at("/usr/lib/mozilla/native-messaging-hosts").join(format!("{HOST}.json")));
+    assert_eq!(host["allowed_extensions"][0], firefox::ID);
+
+    remove(&p).unwrap();
+    assert!(!xpi.exists());
+    assert!(!p.at("/etc/firefox/policies/policies.json").exists(), "Hauler made it, so it goes");
+    assert!(!p.at("/usr/lib/mozilla/native-messaging-hosts").join(format!("{HOST}.json")).exists());
+}
+
+#[test]
+fn a_signed_add_on_goes_to_every_firefox_by_policy_keeping_their_own_policies() {
+    let (_dir, p) = paths();
+    firefoxes(&p);
+    std::fs::write(p.at("/usr/share/hauler/browser/hauler.xpi"), b"signed").unwrap();
+    // Someone else's /etc policies for Firefox: Hauler only adds its entry and takes it out again.
+    std::fs::create_dir_all(p.at("/etc/firefox/policies")).unwrap();
+    std::fs::write(p.at("/etc/firefox/policies/policies.json"), r#"{"policies":{"DisableAppUpdate":true}}"#).unwrap();
+    install(&p, false).unwrap();
+    let url = format!("file:///var/lib/hauler/browser/hauler-{}.xpi", env!("CARGO_PKG_VERSION"));
+    for name in ["firefox", "librewolf"] {
+        let policies = read_json(p.at(&format!("/etc/{name}/policies/policies.json")));
+        let entry = &policies["policies"]["ExtensionSettings"][firefox::ID];
+        assert_eq!(entry["installation_mode"], "force_installed", "{name}");
+        assert_eq!(entry["install_url"], url.as_str(), "{name}");
+    }
+    let lw = read_json(p.at("/etc/librewolf/policies/policies.json"));
+    assert_eq!(lw["policies"]["DisableTelemetry"], true, "LibreWolf's own policies are kept");
+    assert!(!p.at("/usr/lib/firefox/browser/extensions").exists(), "signed: no app-folder copy");
+
+    remove(&p).unwrap();
+    assert_eq!(read_json(p.at("/etc/firefox/policies/policies.json")), json!({"policies":{"DisableAppUpdate":true}}));
+    assert!(!p.at("/etc/librewolf/policies/policies.json").exists());
 }

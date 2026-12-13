@@ -1,0 +1,22 @@
+# A browser installed or updated after Hauler's extension: set it up there too, and pick up a
+# Firefox fork's own policies again (Hauler's /etc copy of them includes its extension).
+# `hauler browser refresh` does nothing unless the extension is installed.
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Path
+Target = usr/lib/firefox/firefox
+Target = usr/lib/firefox-developer-edition/firefox
+Target = usr/lib/*/distribution/policies.json
+Target = opt/*/distribution/policies.json
+Target = usr/lib/chromium/chromium
+Target = opt/google/chrome/chrome
+Target = opt/brave-bin/brave
+Target = opt/brave.com/brave/brave
+Target = opt/vivaldi/vivaldi-bin
+Target = opt/microsoft/msedge/msedge
+
+[Action]
+Description = Keeping Hauler's extension in your browsers...
+When = PostTransaction
+Exec = /usr/bin/hauler browser refresh

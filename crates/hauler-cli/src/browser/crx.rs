@@ -100,18 +100,27 @@ pub fn pack(key: &Path, zip: &[u8]) -> anyhow::Result<Vec<u8>> {
     Ok(crx)
 }
 
-/// A zip (stored, not compressed) of the regular files directly in `dir`, sorted by name.
-pub fn zip_dir(dir: &Path) -> anyhow::Result<Vec<u8>> {
+/// The regular files directly in `dir`, sorted by name, as (name, bytes).
+pub fn dir_files(dir: &Path) -> anyhow::Result<Vec<(String, Vec<u8>)>> {
     let mut names: Vec<_> = std::fs::read_dir(dir)?
         .filter_map(Result::ok)
         .filter(|e| e.file_type().is_ok_and(|t| t.is_file()))
         .filter_map(|e| e.file_name().into_string().ok())
         .collect();
     names.sort();
+    names.into_iter().map(|n| Ok((n.clone(), std::fs::read(dir.join(&n))?))).collect()
+}
+
+/// A zip (stored, not compressed) of the regular files directly in `dir`, sorted by name.
+pub fn zip_dir(dir: &Path) -> anyhow::Result<Vec<u8>> {
+    Ok(zip(&dir_files(dir)?))
+}
+
+/// A zip (stored, not compressed) of `files`, in the order given.
+pub fn zip(files: &[(String, Vec<u8>)]) -> Vec<u8> {
     let (mut out, mut central) = (Vec::new(), Vec::new());
-    for name in &names {
-        let data = std::fs::read(dir.join(name))?;
-        let (crc, size, offset) = (crc32(&data), data.len() as u32, out.len() as u32);
+    for (name, data) in files {
+        let (crc, size, offset) = (crc32(data), data.len() as u32, out.len() as u32);
         // Local header: version 10, no flags, stored, time/date 0 (fixed, so builds repeat).
         out.extend_from_slice(&[0x50, 0x4b, 3, 4, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
         for v in [crc, size, size] {
@@ -120,7 +129,7 @@ pub fn zip_dir(dir: &Path) -> anyhow::Result<Vec<u8>> {
         out.extend_from_slice(&(name.len() as u16).to_le_bytes());
         out.extend_from_slice(&[0, 0]);
         out.extend_from_slice(name.as_bytes());
-        out.extend_from_slice(&data);
+        out.extend_from_slice(data);
         central.extend_from_slice(&[0x50, 0x4b, 1, 2, 20, 3, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
         for v in [crc, size, size] {
             central.extend_from_slice(&v.to_le_bytes());
@@ -131,7 +140,7 @@ pub fn zip_dir(dir: &Path) -> anyhow::Result<Vec<u8>> {
         central.extend_from_slice(&offset.to_le_bytes());
         central.extend_from_slice(name.as_bytes());
     }
-    let (start, count) = (out.len() as u32, names.len() as u16);
+    let (start, count) = (out.len() as u32, files.len() as u16);
     out.extend_from_slice(&central);
     out.extend_from_slice(&[0x50, 0x4b, 5, 6, 0, 0, 0, 0]);
     out.extend_from_slice(&count.to_le_bytes());
@@ -139,7 +148,7 @@ pub fn zip_dir(dir: &Path) -> anyhow::Result<Vec<u8>> {
     out.extend_from_slice(&(central.len() as u32).to_le_bytes());
     out.extend_from_slice(&start.to_le_bytes());
     out.extend_from_slice(&[0, 0]);
-    Ok(out)
+    out
 }
 
 fn crc32(data: &[u8]) -> u32 {

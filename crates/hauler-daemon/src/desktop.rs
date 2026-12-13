@@ -1,7 +1,8 @@
 //! Desktop notifications, for problems only. A download that runs or finishes says nothing:
 //! progress lives in the window, the tray icon (with a count of running downloads) and uQ's
 //! Downloads island. A notification is raised when a download fails, needs a login, or oysterAV
-//! finds something in it.
+//! finds something in it, or when Hauler couldn't add its extension to (or take it out of) the
+//! browsers after the "From the browser" setting was switched (`browser_sync`).
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -12,6 +13,7 @@ use tokio_util::sync::CancellationToken;
 use tracing::info;
 use zbus::Variant;
 
+use crate::browser_sync;
 use crate::manager::Manager;
 
 /// The `.desktop` file the notification service uses for the icon, app name and View.
@@ -43,6 +45,7 @@ pub enum Problem {
     Failed { name: String, error: String },
     NeedsLogin { name: String },
     Threat { name: String, what: String },
+    Browser { on: bool, error: String },
 }
 
 /// What changed from `before` to `task` that the user has to hear about, if anything.
@@ -70,6 +73,7 @@ pub async fn run(manager: Arc<Manager>, shutdown: CancellationToken) {
     let Ok(notifier) = NotificationsProxy::new(&conn).await else { return };
     let mut events = manager.subscribe();
     let mut tasks: HashMap<TaskId, TaskInfo> = manager.list().into_iter().map(|t| (t.id, t)).collect();
+    let mut browser = browser_sync::wanted(manager.settings().handoff_browser);
 
     loop {
         let event = tokio::select! {
@@ -90,7 +94,19 @@ pub async fn run(manager: Arc<Manager>, shutdown: CancellationToken) {
             Event::TaskRemoved { id } => {
                 tasks.remove(&id);
             }
-            Event::Progress { .. } | Event::Settings { .. } | Event::Network { .. } => {}
+            Event::Settings { settings } => {
+                let wanted = browser_sync::wanted(settings.handoff_browser);
+                if wanted != browser {
+                    browser = wanted;
+                    let notifier = notifier.clone();
+                    tokio::spawn(async move {
+                        if let Err(error) = browser_sync::sync(wanted).await {
+                            notify(&notifier, Problem::Browser { on: wanted, error }).await;
+                        }
+                    });
+                }
+            }
+            Event::Progress { .. } | Event::Network { .. } => {}
         }
     }
 }
@@ -111,6 +127,12 @@ async fn notify(n: &NotificationsProxy<'_>, problem: Problem) {
             "Download may be harmful",
             format!("{name}: oysterAV found {what}. Don't open it."),
             "uq-security-threat",
+        ),
+        Problem::Browser { on, error } => (
+            "dialog-error",
+            if on { "Couldn't add Hauler to your browsers" } else { "Couldn't take Hauler out of your browsers" },
+            format!("{error}. Run `run0 hauler browser {}` to do it by hand.", if on { "install" } else { "remove" }),
+            "dialog-error",
         ),
     };
     // The freedesktop category picks the notification service's sound, and uQ's sound packs

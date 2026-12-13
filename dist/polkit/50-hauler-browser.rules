@@ -1,0 +1,8 @@
+// haulerd runs as a user service, outside the login session, so "allow_active" doesn't reach it.
+// Administrators may add or take out Hauler's own browser extension without a password: the
+// helper (/usr/lib/hauler/browser-sync on|off) can do nothing else.
+polkit.addRule(function (action, subject) {
+  if (action.id == "io.github.asafelobotomy.hauler.browser" && subject.isInGroup("wheel")) {
+    return polkit.Result.YES;
+  }
+});

@@ -46,7 +46,7 @@ var PREFS = [
     { key: "proxy", label: "Proxy", icon: "network-server", kind: "text", pattern: "^(|none|(https?|socks5h?)://[^\\x00-\\x20\\x7f]{1,500})$", hint: "Use an address like socks5://127.0.0.1:9050 or http://proxy:3128, none, or leave it empty.", help: "Empty follows the system's proxy. none goes direct. socks5h:// also sends name lookups through the proxy." },
     { key: "pause_on_metered", label: "Pause on a metered connection", icon: "network-wireless-hotspot", kind: "bool", help: "Holds downloads on a connection NetworkManager calls metered, and resumes them by themselves." },
     { key: "handoff_apps", label: "Downloads from other apps", icon: "applications-all", kind: "choice", choices: "apps", help: "Bindle, romforge, appOFholding and other apps hand their downloads to Hauler. They run beside the queue, so they never wait behind big downloads. Off: each app downloads by itself." },
-    { key: "handoff_browser", label: "Downloads from the browser", icon: "internet-web-browser", kind: "choice", choices: "browser", help: "Downloads Hauler's browser extension takes over. Off leaves them to the browser." }
+    { key: "handoff_browser", label: "Downloads from the browser", icon: "internet-web-browser", kind: "choice", choices: "browser", help: "Hauler's extension in Firefox and Chromium browsers hands their downloads over. Off leaves them to the browser and takes the extension out." }
 ];
 
 /// The hand-off modes, as Hauler's `handoff_*` settings name them; "ask" only for the browser.

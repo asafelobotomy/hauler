@@ -1,0 +1,9 @@
+#!/bin/sh
+# Puts Hauler's managed extension into the browsers (on) or takes it out (off). haulerd runs it
+# through pkexec when the "From the browser" setting is switched (polkit action
+# io.github.asafelobotomy.hauler.browser); it takes nothing else.
+case "$1" in
+  on) exec /usr/bin/hauler browser install ;;
+  off) exec /usr/bin/hauler browser remove ;;
+  *) echo "usage: browser-sync on|off" >&2; exit 2 ;;
+esac
