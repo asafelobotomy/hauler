@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Download with Hauler?</title>
+<style>
+  :root { color-scheme: light dark; font: 14px system-ui, sans-serif; }
+  body { margin: 0; padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; }
+  header { display: flex; align-items: center; gap: 10px; }
+  img { width: 32px; height: 32px; }
+  h1 { font-size: 15px; margin: 0; }
+  #name { overflow-wrap: anywhere; opacity: 0.85; margin: 0; }
+  .buttons { display: flex; gap: 8px; justify-content: flex-end; }
+  button { font: inherit; padding: 6px 14px; border-radius: 6px; border: 1px solid #8884; background: transparent; color: inherit; cursor: pointer; }
+  button.main { background: AccentColor; color: AccentColorText; border-color: AccentColor; }
+  button:focus-visible { outline: 2px solid AccentColor; outline-offset: 2px; }
+</style>
+</head>
+<body>
+  <header><img src="icon-128.png" alt=""><h1>Download with Hauler?</h1></header>
+  <p id="name"></p>
+  <div class="buttons">
+    <button id="browser" type="button">Keep in the browser</button>
+    <button id="hauler" class="main" type="button" autofocus>Download with Hauler</button>
+  </div>
+  <script src="ask.js"></script>
+</body>
+</html>

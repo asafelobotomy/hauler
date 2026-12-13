@@ -7,6 +7,7 @@ use anyhow::Context;
 use tokio_util::sync::CancellationToken;
 use tracing::info;
 
+mod browser_sync;
 pub mod bus;
 mod desktop;
 mod keyring;

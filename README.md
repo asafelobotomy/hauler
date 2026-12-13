@@ -153,11 +153,11 @@ hauler track run --from kyko --via git --url URL --dir DIR [--watch PATH] -- git
 without it. Closing stdin before a finished state drops the download from the list; after a daemon restart the pipe
 registers it again by itself. `run` always runs the command, and exits with its status.
 
-### Browser downloads (Chromium, Chrome, Brave, Vivaldi, Edge)
+### Browser downloads (Firefox, Chromium, Chrome, Brave, Vivaldi, Edge)
 
 Hauler's extension (`browser/chromium`) hands each new download to hauler, as `handoff_browser` says: `headless`
 and `window` take it (with the page's cookies, referrer and user agent), `ask` shows a notification with Hauler and
-Browser buttons, `off` leaves it to the browser. The browser's download is paused while hauler decides and is only
+Browser buttons (in Firefox, whose notifications can't hold buttons, a small window), `off` leaves it to the browser. The browser's download is paused while hauler decides and is only
 cancelled once hauler has added it. Downloads from private windows always stay in the browser.
 
 No web store is involved. As root, `hauler browser install` packs the extension as a CRX signed with this machine's
@@ -167,6 +167,21 @@ file; browsers add it when they next start, and the package refreshes it on upda
 helper (`/usr/lib/hauler/native-host`, which runs `hauler native-host`). `hauler browser remove` and
 `hauler browser disconnect` undo both; Bindle's "Browser downloads through hauler" module does all of it. A browser
 reads one `ExtensionInstallForcelist`: if another policy file of yours sets it too, merge the two.
+
+**It follows the setting.** Switching `handoff_browser` from `off` to anything else makes haulerd run
+`pkexec /usr/lib/hauler/browser-sync on` (`hauler browser install`, then `connect` as you), and switching it to `off`
+takes the extension out again. The polkit action `io.github.asafelobotomy.hauler.browser` lets administrators (wheel)
+do this without a password, since the helper can do nothing else. Only a change of the setting acts, so an update never
+adds the extension by itself. A pacman hook runs `hauler browser refresh` when a browser is installed or updated, so a
+browser added later gets it too.
+
+**Firefox.** The same extension with its own manifest (`browser/firefox`, id `hauler@asafelobotomy.github.io`) is packed
+as an XPI. Arch's Firefox loads unsigned add-ons from its app folder, so `install` puts it in
+`/usr/lib/firefox/browser/extensions/` and locks it on through `/etc/firefox/policies/policies.json`; the native helper
+goes in `/usr/lib/mozilla/native-messaging-hosts/`. Forks (LibreWolf, Zen, Floorp, Waterfox, Developer Edition) refuse
+unsigned add-ons, so they are skipped unless a Mozilla-signed `hauler.xpi` is shipped in `/usr/share/hauler/browser/`;
+then every Firefox force-installs it by policy. Hauler writes a fork's `/etc/<name>/policies/policies.json` from the
+fork's own distribution policies (a browser reads only one of the two), or only adds its entry to one you made.
 
 Standalone, without the daemon:
 

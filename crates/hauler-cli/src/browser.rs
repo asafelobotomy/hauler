@@ -1,10 +1,13 @@
-//! `hauler browser`: puts Hauler's extension into Chromium-family browsers from this machine,
-//! with no web store.
+//! `hauler browser`: puts Hauler's extension into Chromium-family and Firefox-family browsers
+//! from this machine, with no web store.
 //!
 //! - `install` (root): packs `/usr/share/hauler/browser/chromium` as a CRX signed with this
 //!   machine's own key (made once, in `/var/lib/hauler/browser`), writes an update manifest next
 //!   to it, and sets each browser's `ExtensionInstallForcelist` policy to that local file. It also
-//!   registers the native helper system-wide. Run it again after an update (the package does).
+//!   registers the native helper system-wide. Firefox and its forks get an XPI (`firefox.rs`).
+//!   Run it again after an update (the package does), or `refresh`, which only acts if installed.
+//! - haulerd runs `install`/`remove` (through pkexec and `/usr/lib/hauler/browser-sync`) when the
+//!   "From the browser" setting is switched on or off.
 //! - `connect` (each user): registers the native helper in each browser's per-user folder, for
 //!   browsers that only look there (Brave, Vivaldi, Edge).
 //! - `remove` (root) and `disconnect` (user) undo them. Removing the policy removes the extension.
@@ -17,6 +20,7 @@ use clap::{Args, Subcommand};
 use serde_json::json;
 
 mod crx;
+mod firefox;
 
 pub const HOST: &str = "io.github.asafelobotomy.hauler";
 const POLICY_FILE: &str = "hauler.json";
@@ -59,6 +63,8 @@ enum Action {
         #[arg(long)]
         all: bool,
     },
+    /// Install again if it is installed (after hauler or a browser was updated) (root).
+    Refresh,
     /// Take the extension out of the browsers again (root).
     Remove,
     /// Let your browsers reach Hauler's native helper (each user).
@@ -81,7 +87,10 @@ impl Paths {
         self.at("/var/lib/hauler/browser")
     }
     fn source(&self) -> PathBuf {
-        self.at("/usr/share/hauler/browser/chromium")
+        self.source_of("chromium")
+    }
+    fn source_of(&self, browser: &str) -> PathBuf {
+        self.at(&format!("/usr/share/hauler/browser/{browser}"))
     }
 }
 
@@ -89,6 +98,8 @@ pub fn run(args: BrowserArgs) -> anyhow::Result<ExitCode> {
     let paths = Paths { root: args.root };
     match args.action {
         Action::Install { all } => install(&paths, all),
+        Action::Refresh if paths.state().join("id").exists() => install(&paths, false),
+        Action::Refresh => Ok(()),
         Action::Remove => remove(&paths),
         Action::Connect => connect(&paths, true),
         Action::Disconnect => connect(&paths, false),
@@ -132,11 +143,15 @@ fn install(paths: &Paths, all: bool) -> anyhow::Result<()> {
         std::fs::create_dir_all(&dir)?;
         write(&dir.join(format!("{HOST}.json")), &host_manifest(&id))?;
     }
+    for line in firefox::install(paths, &real)? {
+        println!("{line}");
+    }
     println!("Hauler's extension {id} ({version}) is set up; browsers add it when they next start.");
     Ok(())
 }
 
 fn remove(paths: &Paths) -> anyhow::Result<()> {
+    firefox::remove(paths);
     for (_, dir) in POLICY_DIRS {
         let _ = std::fs::remove_file(paths.at(dir).join(POLICY_FILE));
     }
@@ -209,6 +224,11 @@ fn status(paths: &Paths) -> anyhow::Result<()> {
         if file.exists() {
             println!("policy {}", file.display());
         }
+    }
+    let ff = firefox::load(paths);
+    for (name, done) in &ff.browsers {
+        let how = if done.app_xpi.is_some() { "app folder" } else { "policy" };
+        println!("{name} {} ({how})", firefox::ID);
     }
     Ok(())
 }

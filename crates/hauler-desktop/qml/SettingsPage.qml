@@ -144,7 +144,7 @@ Kirigami.ScrollablePage {
             current: page.settings.handoff_browser ?? "headless"
         }
         Hint {
-            text: qsTr("Downloads Hauler's browser extension takes over. Off leaves them to the browser.")
+            text: qsTr("Hauler's extension in Firefox and Chromium browsers hands their downloads over. Off leaves them to the browser and takes the extension out.")
         }
 
         Kirigami.Separator {
