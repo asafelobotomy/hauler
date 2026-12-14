@@ -29,6 +29,8 @@ jobs:
       - run: cargo fmt --all --check
       - name: File length
         run: scripts/check-loc.sh
+      - name: Every click has a keyboard path (uQ's uq-nav)
+        run: scripts/check-uq-nav.sh
 
   test:
     name: Clippy and tests (Arch, Qt 6, Kirigami)

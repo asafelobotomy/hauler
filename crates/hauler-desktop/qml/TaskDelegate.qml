@@ -166,10 +166,20 @@ QQC2.ItemDelegate {
         onTriggered: confirmRemove.open()
     }
 
+    // The keyboard: Tab reaches the row, and the Menu key or Shift+F10 opens its menu.
+    focusPolicy: Qt.StrongFocus
+    Keys.onPressed: event => {
+        if (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier))) {
+            menu.popup(item, Kirigami.Units.gridUnit, item.height / 2);
+            event.accepted = true;
+        }
+    }
+    // uq-nav: the Menu key or Shift+F10 on the row opens the same menu (Keys.onPressed above)
     TapHandler {
         acceptedButtons: Qt.RightButton
         onTapped: menu.popup()
     }
+// uq-nav: a long press is the touch screen's right-click: Menu or Shift+F10 on the keyboard
     TapHandler {
         acceptedDevices: PointerDevice.TouchScreen
         onLongPressed: menu.popup()
