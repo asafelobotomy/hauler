@@ -37,3 +37,7 @@ files = ["uq/pages/hauler/uq-page.js"]
 [uq-aur]
 version = "1.0.0"
 files = ["scripts/aur-files.sh"]
+
+[uq-nav]
+version = "1.0.0"
+files = ["scripts/check-uq-nav.sh"]

@@ -151,6 +151,7 @@ Item {
         onSpinChanged: requestPaint()
     }
 
+// uq-nav: uQ's bar walk (Super+B, or a controller) reaches a bar widget's and its popup's MouseAreas and presses them
     MouseArea {
         id: mouse
         anchors.fill: parent
@@ -281,6 +282,7 @@ Item {
                                 sourceComponent: pop.ctx ? pop.ctx.UqText : null
                                 onLoaded: item.text = button.modelData.label
                             }
+// uq-nav: uQ's bar walk (Super+B, or a controller) reaches a bar widget's and its popup's MouseAreas and presses them
                             MouseArea {
                                 id: press
                                 anchors.fill: parent
