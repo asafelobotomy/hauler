@@ -23,3 +23,5 @@ tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "time", "
 
 [build-dependencies]
 cxx-qt-build = "0.10.0"
+# Only here so Dependabot moves it with cxx: the two must be the same release or the bridge does not link.
+cxx-gen = "0.7"

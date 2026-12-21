@@ -6,6 +6,10 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
+    groups:
+      # cxx and its code generators must move together, or the bridge symbols do not link.
+      cxx:
+        patterns: ["cxx", "cxx-*", "cxxbridge-*"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
