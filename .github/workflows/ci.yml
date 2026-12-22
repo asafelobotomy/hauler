@@ -40,7 +40,7 @@ jobs:
     steps:
       - name: Install build dependencies
         run: |
-          pacman -Syu --noconfirm --needed base-devel git rust dbus \
+          pacman -Syu --noconfirm --needed base-devel git rust dbus python xorg-server-xvfb \
             qt6-base qt6-declarative kirigami kitemmodels qqc2-desktop-style
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -52,6 +52,11 @@ jobs:
         run: scripts/check-uq-native.sh
       - name: Tests
         run: cargo test --workspace --locked
+      # uQ's uq-speed kit: the window opens fast, rests while idle, and quits.
+      - name: Opens fast, rests, quits
+        run: |
+          cargo build --locked -p hauler-daemon -p hauler-desktop
+          PATH="$PWD/target/debug:$PATH" python3 scripts/check-uq-speed.py -- target/debug/hauler-desktop
 
   deny:
     name: Dependency advisories
@@ -73,6 +78,6 @@ jobs:
     # pinned in uq/native.toml), and uqctl's own check of the uq/ folder. The job is uQ's, called
     # here; `uq-tag` is the uQ release whose uqctl does the check.
     name: uQ Settings page
-    uses: asafelobotomy/uq/.github/workflows/app-page-check.yml@6e621867bb53c6e69c74404c9362141fb1301b97 # v0.3.97
+    uses: asafelobotomy/uq/.github/workflows/app-page-check.yml@27f9be09a4014188ccfbe14fad99861193bbfd50 # v0.3.106
     with:
       uq-tag: v0.3.85

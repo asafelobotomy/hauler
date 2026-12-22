@@ -3,6 +3,7 @@ use cxx_qt_build::{CxxQtBuilder, QmlFile, QmlModule};
 fn main() {
     let builder = CxxQtBuilder::new_qml_module(QmlModule::new("org.hauler.desktop").qml_files([
         QmlFile::from("qml/Main.qml"),
+        QmlFile::from("qml/Lazy.qml"),
         QmlFile::from("qml/Fmt.qml").singleton(true),
         QmlFile::from("qml/TaskModel.qml"),
         QmlFile::from("qml/UqCopyAction.qml"),

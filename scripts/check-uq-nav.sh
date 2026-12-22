@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# uq-nav 1.0.0
+# uq-nav 1.0.1
 # Every click has a keyboard path: CI fails on a MouseArea or TapHandler that acts on a click
 # (onClicked, onTapped, onDoubleClicked, ...) and that the keyboard can't reach. Fix it with
 # UqTapArea (Tab reaches it, Return/Space/Enter clicks it, Menu/Shift+F10 right-clicks it), or,
@@ -16,9 +16,15 @@ set -eu
 count=0
 if [ "${1:-}" = "--count" ]; then count=1; shift; fi
 
+if [ $# -eq 0 ]; then
+    # A CI container's checkout belongs to another user; git would refuse to list it.
+    tracked=$(git -c safe.directory='*' ls-files '*.qml') && [ -n "$tracked" ] \
+        || { echo "check-uq-nav: git lists no QML files here, so nothing was checked" >&2; exit 2; }
+fi
+
 files() {
     if [ $# -eq 0 ]; then
-        git ls-files '*.qml' | grep -vE '(^|/)(tests?|fixtures)/'
+        printf '%s\n' "$tracked" | grep -vE '(^|/)(tests?|fixtures)/'
     else
         for p in "$@"; do
             if [ -d "$p" ]; then find "$p" -name '*.qml' -type f; else echo "$p"; fi

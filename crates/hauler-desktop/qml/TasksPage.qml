@@ -19,11 +19,12 @@ Kirigami.ScrollablePage {
     signal settingsRequested
 
     function showDetails(id) {
-        details.openFor(id);
+        details.get().openFor(id);
     }
 
     function closeDetails() {
-        details.close();
+        if (details.item)
+            details.item.close();
     }
 
     title: qsTr("Downloads")
@@ -125,7 +126,7 @@ Kirigami.ScrollablePage {
 
         delegate: TaskDelegate {
             backend: page.backend
-            onDetailsRequested: details.openFor(taskId)
+            onDetailsRequested: details.get().openFor(taskId)
         }
 
         Kirigami.PlaceholderMessage {
@@ -235,10 +236,11 @@ Kirigami.ScrollablePage {
         visible: false
     }
 
-    DetailsDialog {
+    Lazy {
         id: details
-
-        model: page.model
-        backend: page.backend
+        DetailsDialog {
+            model: page.model
+            backend: page.backend
+        }
     }
 }

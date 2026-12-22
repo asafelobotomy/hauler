@@ -7,6 +7,11 @@ import org.hauler.desktop
 QQC2.ItemDelegate {
     id: item
 
+    // The row under names nothing else has: in the menu and the question, which are built later,
+    // `item` is the Loader's own and `removeAction` a Menu function.
+    readonly property var row: item
+    readonly property var removing: removeAction
+
     required property var backend
     required property int index
     required property int taskId
@@ -163,26 +168,26 @@ QQC2.ItemDelegate {
 
         icon.name: "edit-delete"
         text: qsTr("Remove…")
-        onTriggered: confirmRemove.open()
+        onTriggered: confirmRemove.get().open()
     }
 
     // The keyboard: Tab reaches the row, and the Menu key or Shift+F10 opens its menu.
     focusPolicy: Qt.StrongFocus
     Keys.onPressed: event => {
         if (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier))) {
-            menu.popup(item, Kirigami.Units.gridUnit, item.height / 2);
+            menu.get().popup(item, Kirigami.Units.gridUnit, item.height / 2);
             event.accepted = true;
         }
     }
     // uq-nav: the Menu key or Shift+F10 on the row opens the same menu (Keys.onPressed above)
     TapHandler {
         acceptedButtons: Qt.RightButton
-        onTapped: menu.popup()
+        onTapped: menu.get().popup()
     }
 // uq-nav: a long press is the touch screen's right-click: Menu or Shift+F10 on the keyboard
     TapHandler {
         acceptedDevices: PointerDevice.TouchScreen
-        onLongPressed: menu.popup()
+        onLongPressed: menu.get().popup()
     }
 
     contentItem: RowLayout {
@@ -301,7 +306,7 @@ QQC2.ItemDelegate {
                 QQC2.ToolTip.text: text
                 QQC2.ToolTip.visible: hovered
                 QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-                onClicked: confirmRemove.open()
+                onClicked: confirmRemove.get().open()
             }
             QQC2.ToolButton {
                 id: overflow
@@ -310,85 +315,89 @@ QQC2.ItemDelegate {
                 icon.name: "overflow-menu"
                 text: qsTr("More")
                 display: QQC2.AbstractButton.IconOnly
-                down: menu.visible
+                down: menu.showing
                 QQC2.ToolTip.text: text
-                QQC2.ToolTip.visible: hovered && !menu.visible
+                QQC2.ToolTip.visible: hovered && !menu.showing
                 QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-                onPressed: menu.popup(overflow, 0, overflow.height)
+                onPressed: menu.get().popup(overflow, 0, overflow.height)
             }
         }
     }
 
-    QQC2.Menu {
+    Lazy {
         id: menu
-
-        QQC2.MenuItem {
-            action: pauseAction
-            visible: pauseAction.visible
-            height: visible ? implicitHeight : 0
-        }
-        QQC2.MenuItem {
-            action: resumeAction
-            visible: resumeAction.visible
-            height: visible ? implicitHeight : 0
-        }
-        QQC2.MenuItem {
-            action: openAction
-            visible: openAction.visible
-            height: visible ? implicitHeight : 0
-        }
-        QQC2.MenuItem {
-            action: openFolderAction
-        }
-        QQC2.MenuItem {
-            action: scanAction
-            visible: scanAction.visible
-            height: visible ? implicitHeight : 0
-        }
-        QQC2.MenuItem {
-            icon.name: "documentinfo"
-            text: qsTr("Details")
-            onTriggered: item.detailsRequested(item.taskId)
-        }
-        QQC2.MenuItem {
-            icon.name: "edit-copy"
-            text: qsTr("Copy Link")
-            onTriggered: item.backend.copyText(item.url)
-        }
-        QQC2.MenuSeparator {}
-        QQC2.MenuItem {
-            action: removeAction
+        QQC2.Menu {
+            QQC2.MenuItem {
+                action: pauseAction
+                visible: pauseAction.visible
+                height: visible ? implicitHeight : 0
+            }
+            QQC2.MenuItem {
+                action: resumeAction
+                visible: resumeAction.visible
+                height: visible ? implicitHeight : 0
+            }
+            QQC2.MenuItem {
+                action: openAction
+                visible: openAction.visible
+                height: visible ? implicitHeight : 0
+            }
+            QQC2.MenuItem {
+                action: openFolderAction
+            }
+            QQC2.MenuItem {
+                action: scanAction
+                visible: scanAction.visible
+                height: visible ? implicitHeight : 0
+            }
+            QQC2.MenuItem {
+                icon.name: "documentinfo"
+                text: qsTr("Details")
+                onTriggered: row.detailsRequested(row.taskId)
+            }
+            QQC2.MenuItem {
+                icon.name: "edit-copy"
+                text: qsTr("Copy Link")
+                onTriggered: row.backend.copyText(row.url)
+            }
+            QQC2.MenuSeparator {}
+            QQC2.MenuItem {
+                action: row.removing
+            }
         }
     }
 
-    Kirigami.PromptDialog {
+    Lazy {
         id: confirmRemove
+        Kirigami.PromptDialog {
+            id: removeBox
 
-        parent: QQC2.Overlay.overlay
-        title: qsTr("Remove Download?")
-        subtitle: item.displayName
-        standardButtons: QQC2.Dialog.Cancel
-        customFooterActions: Kirigami.Action {
-            icon.name: "edit-delete"
-            text: qsTr("Remove")
-            onTriggered: {
-                item.backend.remove(item.taskId, deleteFiles.checked);
-                confirmRemove.close();
+            parent: QQC2.Overlay.overlay
+            title: qsTr("Remove Download?")
+            subtitle: row.displayName
+            standardButtons: QQC2.Dialog.Cancel
+            customFooterActions: Kirigami.Action {
+                icon.name: "edit-delete"
+                text: qsTr("Remove")
+                onTriggered: {
+                    row.backend.remove(row.taskId, deleteFiles.checked);
+                    removeBox.close();
+                }
             }
-        }
 
-        ColumnLayout {
-            QQC2.Label {
-                visible: item.via !== ""
-                text: item.status === "completed" || item.status === "failed" ? qsTr("Its files stay where %1 put them.").arg(Fmt.appName(item.source))
-                    : qsTr("%1 stops it; its files stay.").arg(Fmt.appName(item.source))
-            }
-            QQC2.CheckBox {
-                id: deleteFiles
+            ColumnLayout {
+                QQC2.Label {
+                    visible: row.via !== ""
+                    text: row.status === "completed" || row.status === "failed" ? qsTr("Its files stay where %1 put them.").arg(Fmt.appName(row.source))
+                        : qsTr("%1 stops it; its files stay.").arg(Fmt.appName(row.source))
+                }
+                QQC2.CheckBox {
+                    id: deleteFiles
 
-                visible: item.via === ""
-                text: item.status === "completed" ? qsTr("Also delete the downloaded file") : qsTr("Also delete the partial file")
-                checked: item.status !== "completed"
+                    visible: row.via === ""
+                    text: row.status === "completed" ? qsTr("Also delete the downloaded file") : qsTr("Also delete the partial file")
+                    checked: row.status !== "completed"
+                }
             }
         }
     }
