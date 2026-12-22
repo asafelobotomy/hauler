@@ -47,5 +47,5 @@ version = "1.0.0"
 files = ["crates/hauler-desktop/qml/UqChangedMark.qml"]
 
 [uq-speed]
-version = "1.0.0"
+version = "1.0.1"
 files = ["scripts/check-uq-speed.py"]
