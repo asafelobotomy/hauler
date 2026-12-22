@@ -196,7 +196,8 @@ Kirigami.ScrollablePage {
 
             Stat {
                 Layout.fillWidth: true
-                icon: !page.connected ? "network-disconnect" : page.runningCount > 0 ? "download" : "media-playback-pause"
+                icon: !page.connected ? "network-disconnect" : page.runningCount > 0 ? "download"
+                    : page.model.count > page.model.completedCount + page.model.failedCount ? "media-playback-pause" : "checkmark"
                 text: !page.connected ? qsTr("Not connected to haulerd")
                     : page.runningCount > 0 ? qsTr("%n downloading", "", page.runningCount)
                     : page.model.count > page.model.completedCount + page.model.failedCount ? qsTr("Idle")
