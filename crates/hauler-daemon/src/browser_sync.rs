@@ -36,7 +36,7 @@ pub async fn sync(on: bool) -> Result<(), String> {
     let out = root.arg(word).kill_on_drop(true).output().await.map_err(|e| format!("can't run pkexec: {e}"))?;
     if !out.status.success() {
         let why = String::from_utf8_lossy(&out.stderr).trim().to_owned();
-        warn!(code = ?out.status.code(), %why, "browser-sync {word} failed");
+        warn!(code = ?out.status.code(), %why, "[HAULER-015] browser-sync {word} failed");
         return Err(match out.status.code() {
             Some(126 | 127) => "the system didn't allow it".into(),
             _ if why.is_empty() => format!("browser-sync stopped with {}", out.status),
@@ -46,7 +46,7 @@ pub async fn sync(on: bool) -> Result<(), String> {
     // Brave, Vivaldi and Edge only find the native helper in the user's own folders.
     let user = Command::new(cli()).args(["browser", if on { "connect" } else { "disconnect" }]).output().await;
     if let Err(e) = user {
-        warn!("hauler browser connect: {e}");
+        warn!("[HAULER-015] hauler browser connect: {e}");
     }
     info!("browser extension {}", if on { "installed" } else { "removed" });
     Ok(())
