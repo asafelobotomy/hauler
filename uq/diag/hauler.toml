@@ -10,6 +10,8 @@ severity = "warn"
 title = "Hauler couldn't save a download's progress"
 means = "Hauler couldn't write a download's details or progress to its database, so after a restart that download may start over or be missing from the list."
 fix = "Check that your home folder isn't full and that ~/.local/share/hauler belongs to you."
+page = "hauler"
+command = "sudo chown -R \"$USER\": ~/.local/share/hauler"
 
 [[code]]
 id = "HAULER-002"
@@ -17,6 +19,9 @@ severity = "warn"
 title = "Hauler isn't reachable over D-Bus"
 means = "haulerd couldn't take its name on the session bus, so uQ's bar widget and launcher can't see your downloads. The Hauler window and the hauler command still work."
 fix = "Another haulerd may be running: run `systemctl --user restart hauler`."
+page = "hauler"
+restart = "hauler.service"
+button = "Restart Hauler"
 
 [[code]]
 id = "HAULER-003"
@@ -24,6 +29,7 @@ severity = "warn"
 title = "A finished download couldn't be cleared"
 means = "Hauler couldn't remove a download (or its saved details) from its history, so it may still be listed."
 fix = "Clear it again from the window or with `hauler remove ID`."
+page = "hauler"
 
 [[code]]
 id = "HAULER-004"
@@ -31,6 +37,7 @@ severity = "error"
 title = "A download stopped on an internal error"
 means = "Something went wrong inside Hauler while it downloaded one file. That download failed; the others carry on."
 fix = "Retry the download. If it happens again, copy a report from uQ Settings' Problems page for Hauler's developer."
+page = "hauler"
 
 [[code]]
 id = "HAULER-005"
@@ -38,6 +45,7 @@ severity = "warn"
 title = "A download failed"
 means = "Hauler couldn't finish a download, usually because the server or the network refused it. The logged line says why."
 fix = "Check the link and your connection, then resume or retry it from the Hauler window."
+page = "hauler"
 
 [[code]]
 id = "HAULER-006"
@@ -52,6 +60,8 @@ severity = "warn"
 title = "Hauler couldn't keep the computer awake"
 means = "Hauler asks the system not to sleep while it downloads; that request failed, so the computer may sleep mid-download (it resumes after)."
 fix = "Check that systemd-logind is running. You can also turn off sleep while big downloads run."
+page = "hauler"
+command = "systemctl status systemd-logind"
 
 [[code]]
 id = "HAULER-008"
@@ -59,6 +69,9 @@ severity = "warn"
 title = "Hauler turned down a connection"
 means = "haulerd couldn't accept a connection from the window, the hauler command or the browser, which may then show it as not running."
 fix = "Try again. If it keeps happening, restart it: systemctl --user restart hauler."
+page = "hauler"
+restart = "hauler.service"
+button = "Restart Hauler"
 
 [[code]]
 id = "HAULER-009"
@@ -73,6 +86,7 @@ severity = "warn"
 title = "A download's resume point couldn't be saved"
 means = "Hauler couldn't save where a download had got to, so if it is paused or stopped it may have to start over."
 fix = "Check that the download folder is writable and not full."
+page = "hauler"
 
 [[code]]
 id = "HAULER-011"
@@ -80,6 +94,7 @@ severity = "warn"
 title = "A file being downloaded is in use"
 means = "Hauler couldn't lock the file it downloads into, usually because another download or program writes the same file."
 fix = "Make sure the same link isn't being downloaded twice, or pick another file name."
+page = "hauler"
 
 [[code]]
 id = "HAULER-012"
@@ -87,6 +102,7 @@ severity = "warn"
 title = "Hauler couldn't check for another open window"
 means = "The Hauler window couldn't tell whether one was already open, so links may open a second window."
 fix = "Close the extra window. If it keeps happening, check that XDG_RUNTIME_DIR is set in your session."
+page = "hauler"
 
 [[code]]
 id = "HAULER-013"
@@ -94,6 +110,9 @@ severity = "error"
 title = "The Hauler window couldn't start haulerd"
 means = "The window starts haulerd when it isn't running; it couldn't start it, or haulerd stopped, so no downloads run."
 fix = "Run `haulerd` in a terminal to see why, or enable the service: systemctl --user enable --now hauler."
+page = "hauler"
+restart = "hauler.service"
+button = "Start it"
 
 [[code]]
 id = "HAULER-014"
@@ -101,3 +120,12 @@ severity = "warn"
 title = "The Hauler window sent something it shouldn't"
 means = "Hauler's window passed haulerd a request it couldn't read, so that one action did nothing. This is a bug in the window."
 fix = "Try again. If it repeats, copy a report from uQ Settings' Problems page for Hauler's developer."
+page = "hauler"
+
+[[code]]
+id = "HAULER-015"
+severity = "warn"
+title = "Hauler couldn't connect to your browsers"
+means = "Hauler couldn't add its extension to your browsers, or take it out, so they may keep downloading files themselves."
+fix = "In Hauler's settings, switch taking over browser downloads off and on again, and allow it when asked for your password."
+page = "hauler"
