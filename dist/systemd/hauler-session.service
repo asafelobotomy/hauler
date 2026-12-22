@@ -1,0 +1,18 @@
+# haulerd's part in your session. hauler.service is sandboxed with no way to the session bus or
+# systemd, so this connects to haulerd's socket and does what needs them: serves
+# org.hauler.Hauler1, shows notifications, runs oysterAV's scans, asks the keyring for saved
+# logins, keeps the computer awake while downloading and follows the network. haulerd can ask it
+# for those few things and nothing else (crates/hauler-ipc/src/session.rs).
+[Unit]
+Description=hauler in the desktop session
+Documentation=https://github.com/asafelobotomy/hauler
+Requires=hauler.socket
+After=hauler.socket
+PartOf=hauler.service
+
+[Service]
+Type=exec
+ExecStart=@BINDIR@/haulerd --session
+# It stops with a failure when haulerd goes away by itself, and comes back with it.
+Restart=on-failure
+RestartSec=1

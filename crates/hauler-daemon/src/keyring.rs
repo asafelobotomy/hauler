@@ -6,7 +6,8 @@ use std::process::Stdio;
 use tokio::io::AsyncWriteExt;
 use tokio::process::Command;
 
-fn host(url: &str) -> Option<String> {
+/// What a login is kept under: the host of `url`, with its port when it has one of its own.
+pub fn host(url: &str) -> Option<String> {
     let u = hauler_engine::Url::parse(url).ok()?;
     let host = u.host_str()?;
     Some(match u.port() {
@@ -15,11 +16,20 @@ fn host(url: &str) -> Option<String> {
     })
 }
 
-/// Keep `user:password` for the host of `url`.
-pub async fn store(url: &str, pair: &str) -> std::io::Result<()> {
-    let host = host(url).ok_or_else(|| std::io::Error::other("no host"))?;
+/// Looks like [`host`]'s answer, and so can't be read as an option by `secret-tool`.
+fn is_host(host: &str) -> bool {
+    !host.is_empty()
+        && !host.starts_with('-')
+        && host.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_' | ':' | '[' | ']'))
+}
+
+/// Keep `user:password` for `host`.
+pub async fn store(host: &str, pair: &str) -> std::io::Result<()> {
+    if !is_host(host) {
+        return Err(std::io::Error::other("no host"));
+    }
     let mut child = Command::new("secret-tool")
-        .args(["store", "--label", &format!("Hauler login for {host}"), "service", "hauler", "host", &host])
+        .args(["store", "--label", &format!("Hauler login for {host}"), "service", "hauler", "host", host])
         .stdin(Stdio::piped())
         .stdout(Stdio::null())
         .stderr(Stdio::piped())
@@ -32,11 +42,13 @@ pub async fn store(url: &str, pair: &str) -> std::io::Result<()> {
     Ok(())
 }
 
-/// The `user:password` kept for the host of `url`, if any.
-pub async fn lookup(url: &str) -> Option<String> {
-    let host = host(url)?;
+/// The `user:password` kept for `host`, if any.
+pub async fn lookup(host: &str) -> Option<String> {
+    if !is_host(host) {
+        return None;
+    }
     let out = Command::new("secret-tool")
-        .args(["lookup", "service", "hauler", "host", &host])
+        .args(["lookup", "service", "hauler", "host", host])
         .stdin(Stdio::null())
         .stderr(Stdio::null())
         .output()
@@ -44,4 +56,22 @@ pub async fn lookup(url: &str) -> Option<String> {
         .ok()?;
     let pair = String::from_utf8(out.stdout).ok()?;
     (out.status.success() && pair.contains(':')).then_some(pair)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_host_reaches_secret_tool() {
+        for url in
+            ["https://example.org/a", "http://10.0.0.2:8080/a", "https://[::1]:9/a", "https://b\u{fc}cher.example/"]
+        {
+            let host = host(url).unwrap();
+            assert!(is_host(&host), "{host}");
+        }
+        for bad in ["", "--unlock", "a b", "a\nb", "a/b"] {
+            assert!(!is_host(bad), "{bad:?}");
+        }
+    }
 }

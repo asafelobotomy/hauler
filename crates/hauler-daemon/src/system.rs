@@ -10,7 +10,7 @@ use tokio_util::sync::CancellationToken;
 use tracing::{debug, info, warn};
 use zbus::OwnedFd;
 
-use crate::manager::Manager;
+use crate::session::Mirror;
 
 #[zbus::proxy(
     interface = "org.freedesktop.login1.Manager",
@@ -68,7 +68,7 @@ pub async fn inhibit_sleep(mut active: watch::Receiver<u32>, shutdown: Cancellat
 }
 
 /// Follow NetworkManager's connectivity and metered state.
-pub async fn watch_network(manager: Arc<Manager>, shutdown: CancellationToken) {
+pub async fn watch_network(mirror: Arc<Mirror>, shutdown: CancellationToken) {
     let conn = match zbus::Connection::system().await {
         Ok(c) => c,
         Err(e) => return info!("no system bus, network monitoring off: {e}"),
@@ -83,7 +83,7 @@ pub async fn watch_network(manager: Arc<Manager>, shutdown: CancellationToken) {
         // Unknown connectivity (checks disabled) counts as online.
         let online = matches!(nm.connectivity().await.unwrap_or(0), 0 | 4);
         let metered = matches!(nm.metered().await.unwrap_or(0), 1 | 3);
-        manager.set_network(online, metered);
+        mirror.set_network(online, metered).await;
         tokio::select! {
             _ = shutdown.cancelled() => return,
             Some(_) = connectivity_changes.next() => {}

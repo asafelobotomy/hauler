@@ -36,7 +36,7 @@ impl Manager {
         };
         let m = self.clone();
         tokio::spawn(async move {
-            let report = crate::scan::scan_file(&path).await;
+            let report = m.outside.scan(&path).await;
             info!("scan of download {id}: {}", report.state.as_str());
             m.finish_scan(id, report);
         });

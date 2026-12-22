@@ -25,12 +25,9 @@ trait Notifications {
 }
 
 /// Show `summary` and `body`; quietly nothing without a session bus or notification server.
-pub fn send(summary: &str, body: &str) {
-    let (summary, body) = (summary.to_owned(), body.to_owned());
-    tokio::spawn(async move {
-        let Ok(conn) = zbus::Connection::session().await else { return };
-        let Ok(n) = NotificationsProxy::new(&conn).await else { return };
-        let hints = HashMap::from([("desktop-entry", Variant::from("hauler"))]);
-        let _ = n.notify("Hauler", 0, "hauler", &summary, &body, &[], hints, -1).await;
-    });
+pub async fn send(summary: &str, body: &str) {
+    let Ok(conn) = zbus::Connection::session().await else { return };
+    let Ok(n) = NotificationsProxy::new(&conn).await else { return };
+    let hints = HashMap::from([("desktop-entry", Variant::from("hauler"))]);
+    let _ = n.notify("Hauler", 0, "hauler", summary, body, &[], hints, -1).await;
 }

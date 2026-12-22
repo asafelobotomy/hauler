@@ -24,7 +24,7 @@ pub fn oyst_cli() -> PathBuf {
     uq_handoff::oyst_cli("HAULER_OYST_CLI")
 }
 
-fn now() -> i64 {
+pub fn now() -> i64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
 }
 
@@ -66,10 +66,7 @@ pub async fn scan_with(cli: &Path, path: &Path, busy_delay: Duration, tries: u32
         return report(ScanState::Error, uq_handoff::OYST_MISSING);
     }
     for attempt in 0..tries.max(1) {
-        // Outside haulerd's sandbox: the scan may ask for the administrator password.
-        let argv = crate::outside::argv(cli.as_os_str(), true);
-        let run = Command::new(&argv[0])
-            .args(&argv[1..])
+        let run = Command::new(cli)
             .args(["scan", "--ndjson"])
             .arg(path)
             .stdin(Stdio::null())

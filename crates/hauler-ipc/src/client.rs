@@ -10,8 +10,8 @@ use tokio::net::UnixStream;
 use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
 
 use crate::{
-    AddParams, Event, IdParams, LimitParams, PriorityParams, RemoveParams, Request, Response, RpcError, SegmentMap,
-    Settings, SettingsPatch, Status, TaskId, TaskInfo, check_private_dir, default_socket_path, method,
+    AddParams, AskNote, Event, IdParams, LimitParams, PriorityParams, RemoveParams, Request, Response, RpcError,
+    SegmentMap, Settings, SettingsPatch, Status, TaskId, TaskInfo, check_private_dir, default_socket_path, method,
 };
 
 #[derive(Debug, thiserror::Error)]
@@ -82,6 +82,12 @@ impl Client {
     pub async fn subscribe(mut self) -> Result<Events, ClientError> {
         self.call::<_, Value>(method::SUBSCRIBE, Value::Null).await?;
         Ok(Events { lines: self.lines, _writer: self.writer })
+    }
+
+    /// Turn this connection into the session helper's stream (see [`crate::Ask`]).
+    pub async fn session(mut self) -> Result<Session, ClientError> {
+        self.call::<_, Value>(method::SESSION, Value::Null).await?;
+        Ok(Session { lines: self.lines, _writer: self.writer })
     }
 
     pub async fn add(&mut self, params: &AddParams) -> Result<TaskInfo, ClientError> {
@@ -189,6 +195,35 @@ impl Events {
             if req.method == method::EVENT {
                 return Ok(Some(serde_json::from_value(req.params)?));
             }
+        }
+    }
+}
+
+/// What the session helper hears from haulerd.
+pub enum Incoming {
+    Event(Box<Event>),
+    Ask(AskNote),
+    /// Events were dropped: read the lists again.
+    Lagged,
+}
+
+pub struct Session {
+    lines: Lines<BufReader<OwnedReadHalf>>,
+    _writer: OwnedWriteHalf,
+}
+
+impl Session {
+    /// The next message, or `None` when the daemon goes away.
+    pub async fn next(&mut self) -> Result<Option<Incoming>, ClientError> {
+        loop {
+            let Some(line) = self.lines.next_line().await? else { return Ok(None) };
+            let req: Request = serde_json::from_str(&line)?;
+            return Ok(Some(match req.method.as_str() {
+                method::EVENT => Incoming::Event(Box::new(serde_json::from_value(req.params)?)),
+                method::ASK => Incoming::Ask(serde_json::from_value(req.params)?),
+                method::LAGGED => Incoming::Lagged,
+                _ => continue,
+            }));
         }
     }
 }

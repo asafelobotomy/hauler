@@ -48,6 +48,7 @@ async fn track_run_and_pipe() {
         db: Some(dir.join("h.db")),
         download_dir: dir.join("dl"),
         system_integration: false,
+        sandboxed: false,
     };
     let daemon = tokio::spawn(run(config, stop.clone()));
     let mut client = loop {

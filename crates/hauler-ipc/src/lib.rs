@@ -10,11 +10,13 @@ use std::path::PathBuf;
 
 mod client;
 mod scan;
+mod session;
 mod settings;
 #[rustfmt::skip] pub mod uq_diag;
 
-pub use client::{Client, ClientError, Events};
+pub use client::{Client, ClientError, Events, Incoming, Session};
 pub use scan::{ScanReport, ScanState};
+pub use session::{AnswerParams, Ask, AskNote, NetworkParams};
 pub use settings::{Handoff, Settings, SettingsPatch, default_download_dir, is_source, parse_quiet_hours, xdg_dir};
 
 pub type TaskId = i64;
@@ -376,6 +378,15 @@ pub mod method {
     pub const UNTRACK: &str = "untrack";
     pub const SUBSCRIBE: &str = "subscribe";
     pub const EVENT: &str = "event";
+    /// `subscribe` for haulerd's session helper ([`super::Ask`]): the connection also carries
+    /// `ask`, and `lagged` when events were dropped and the lists have to be read again.
+    pub const SESSION: &str = "session";
+    pub const ASK: &str = "ask";
+    pub const LAGGED: &str = "lagged";
+    /// The helper's answer to an `ask` ([`super::AnswerParams`]).
+    pub const ANSWER: &str = "answer";
+    /// The helper reports the network ([`super::NetworkParams`]).
+    pub const SET_NETWORK: &str = "set_network";
 }
 
 // ---------------------------------------------------------------------------

@@ -33,7 +33,7 @@ use zbus::Variant;
 use zbus::names::InterfaceName;
 use zbus::object_server::SignalEmitter;
 
-use crate::manager::Manager;
+use crate::session::Mirror;
 
 mod hauler1;
 pub mod provider;
@@ -123,27 +123,27 @@ fn newly_finished(states: &mut HashMap<TaskId, TaskState>, tasks: &[TaskInfo]) -
 
 /// Connect to the session bus and serve until `shutdown`. Without a session
 /// bus, or with the name taken, the daemon carries on without it.
-pub async fn run(manager: Arc<Manager>, shutdown: CancellationToken) {
+pub async fn run(mirror: Arc<Mirror>, shutdown: CancellationToken) {
     let conn = match zbus::Connection::session().await {
         Ok(c) => c,
         Err(e) => return info!("no session bus, {BUS_NAME} off: {e}"),
     };
-    if let Err(e) = serve(&conn, manager, shutdown).await {
+    if let Err(e) = serve(&conn, mirror, shutdown).await {
         warn!("[HAULER-002] could not serve {BUS_NAME}: {e}");
     }
 }
 
 /// Register both objects on `conn`, take [`BUS_NAME`], and keep the
 /// properties and signals current until `shutdown`; then give the name up.
-pub async fn serve(conn: &zbus::Connection, manager: Arc<Manager>, shutdown: CancellationToken) -> zbus::Result<()> {
+pub async fn serve(conn: &zbus::Connection, mirror: Arc<Mirror>, shutdown: CancellationToken) -> zbus::Result<()> {
     // Objects first, so whoever sees the name appear can call them at once.
     let server = conn.object_server();
-    server.at(PATH, Hauler1::new(manager.clone())).await?;
-    server.at(PROVIDER_PATH, provider::LauncherProvider::new(manager.clone())).await?;
-    let events = manager.subscribe();
+    server.at(PATH, Hauler1::new(mirror.clone())).await?;
+    server.at(PROVIDER_PATH, provider::LauncherProvider::new(mirror.clone())).await?;
+    let events = mirror.subscribe();
     conn.request_name(BUS_NAME).await?;
     info!("serving {BUS_NAME} on the session bus");
-    publish(conn, &manager, events, &shutdown).await?;
+    publish(conn, &mirror, events, &shutdown).await?;
     let _ = conn.release_name(BUS_NAME).await;
     Ok(())
 }
@@ -152,13 +152,13 @@ pub async fn serve(conn: &zbus::Connection, manager: Arc<Manager>, shutdown: Can
 /// [`MIN_INTERVAL`]) and `Finished` (at once).
 async fn publish(
     conn: &zbus::Connection,
-    manager: &Manager,
+    mirror: &Mirror,
     mut events: broadcast::Receiver<Event>,
     shutdown: &CancellationToken,
 ) -> zbus::Result<()> {
     let emitter = SignalEmitter::new(conn, PATH)?;
     let interface = InterfaceName::from_static_str_unchecked(INTERFACE);
-    let tasks = manager.list();
+    let tasks = mirror.list();
     let mut states: HashMap<TaskId, TaskState> = tasks.iter().map(|t| (t.id, t.state)).collect();
     // What oysterAV last said about each download, so a verdict reaches whoever follows `Changed("history")`.
     let mut scans: HashMap<TaskId, Option<ScanState>> =
@@ -171,7 +171,7 @@ async fn publish(
             _ = shutdown.cancelled() => return Ok(()),
             _ = tokio::time::sleep_until(next), if dirty => {
                 dirty = false;
-                let now = aggregate(&manager.list());
+                let now = aggregate(&mirror.list());
                 let changed = now.changes(&sent);
                 if changed.is_empty() {
                     continue;
@@ -218,7 +218,7 @@ async fn publish(
                     Ok(Event::Network { .. }) => continue,
                     // Missed some: compare against the whole list instead.
                     Err(RecvError::Lagged(_)) => {
-                        let tasks = manager.list();
+                        let tasks = mirror.list();
                         states.retain(|id, _| tasks.iter().any(|t| t.id == *id));
                         newly_finished(&mut states, &tasks)
                     }

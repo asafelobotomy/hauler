@@ -3,8 +3,8 @@
 use std::sync::Arc;
 
 use hauler_ipc::{
-    AddParams, IdParams, LimitParams, LoginParams, PriorityParams, RelinkParams, RemoveParams, Request, Response,
-    RpcError, SettingsPatch, TrackParams, TrackUpdate, method,
+    AddParams, AnswerParams, AskNote, IdParams, LimitParams, LoginParams, NetworkParams, PriorityParams, RelinkParams,
+    RemoveParams, Request, Response, RpcError, SettingsPatch, TrackParams, TrackUpdate, method,
 };
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -59,10 +59,16 @@ async fn connection(stream: UnixStream, manager: Arc<Manager>, shutdown: Cancell
         if line.trim().is_empty() {
             continue;
         }
-        let (reply, subscribe) = dispatch(&manager, &line).await;
-        if subscribe && !subscribed {
+        let (reply, stream) = dispatch(&manager, &line).await;
+        if let Some(stream) = stream
+            && !subscribed
+        {
             subscribed = true;
-            tokio::spawn(forward_events(manager.subscribe(), out.clone(), closed.clone()));
+            let session = stream == Stream::Session;
+            tokio::spawn(forward_events(manager.subscribe(), out.clone(), closed.clone(), session));
+            if session {
+                tokio::spawn(forward_asks(manager.clone(), out.clone(), closed.clone()));
+            }
         }
         if let Some(reply) = reply
             && out.send(reply).await.is_err()
@@ -75,10 +81,41 @@ async fn connection(stream: UnixStream, manager: Arc<Manager>, shutdown: Cancell
     let _ = writer.await;
 }
 
+/// What a connection carries from now on.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Stream {
+    Events,
+    /// The session helper's: events, and what haulerd asks of it.
+    Session,
+}
+
+fn note(method: &str, params: Value) -> String {
+    let note = Request { jsonrpc: "2.0".into(), id: None, method: method.into(), params };
+    serde_json::to_string(&note).unwrap()
+}
+
+async fn forward_asks(manager: Arc<Manager>, out: mpsc::Sender<String>, closed: CancellationToken) {
+    let (me, mut asks) = manager.outside.attach();
+    loop {
+        let ask: AskNote = tokio::select! {
+            _ = closed.cancelled() => break,
+            a = asks.recv() => match a {
+                Some(a) => a,
+                None => return, // another helper took over
+            },
+        };
+        if out.send(note(method::ASK, serde_json::to_value(ask).unwrap())).await.is_err() {
+            break;
+        }
+    }
+    manager.outside.detach(me);
+}
+
 async fn forward_events(
     mut events: broadcast::Receiver<hauler_ipc::Event>,
     out: mpsc::Sender<String>,
     closed: CancellationToken,
+    session: bool,
 ) {
     loop {
         let received = tokio::select! {
@@ -89,37 +126,39 @@ async fn forward_events(
             Ok(e) => e,
             Err(broadcast::error::RecvError::Lagged(n)) => {
                 debug!("subscriber lagged by {n} events");
+                if session && out.send(note(method::LAGGED, Value::Null)).await.is_err() {
+                    return;
+                }
                 continue;
             }
             Err(broadcast::error::RecvError::Closed) => return,
         };
-        let note = Request {
-            jsonrpc: "2.0".into(),
-            id: None,
-            method: method::EVENT.into(),
-            params: serde_json::to_value(event).unwrap(),
-        };
-        if out.send(serde_json::to_string(&note).unwrap()).await.is_err() {
+        if out.send(note(method::EVENT, serde_json::to_value(event).unwrap())).await.is_err() {
             return;
         }
     }
 }
 
 /// Handle one request line. Returns the reply (none for notifications) and
-/// whether the client asked for events.
-async fn dispatch(manager: &Arc<Manager>, line: &str) -> (Option<String>, bool) {
+/// what the client asked to hear from now on.
+async fn dispatch(manager: &Arc<Manager>, line: &str) -> (Option<String>, Option<Stream>) {
     let req: Request = match serde_json::from_str(line) {
         Ok(r) => r,
-        Err(e) => return (Some(reply(Value::Null, Err(RpcError::new(RpcError::PARSE, e.to_string())))), false),
+        Err(e) => return (Some(reply(Value::Null, Err(RpcError::new(RpcError::PARSE, e.to_string())))), None),
     };
     let id = req.id.clone();
     if req.jsonrpc != "2.0" {
         let err = RpcError::new(RpcError::INVALID_REQUEST, "jsonrpc must be \"2.0\"");
-        return (id.map(|id| reply(id, Err(err))), false);
+        return (id.map(|id| reply(id, Err(err))), None);
     }
-    let subscribe = req.method == method::SUBSCRIBE && id.is_some();
+    let stream = match req.method.as_str() {
+        method::SUBSCRIBE => Some(Stream::Events),
+        method::SESSION => Some(Stream::Session),
+        _ => None,
+    }
+    .filter(|_| id.is_some());
     let result = call(manager, &req.method, req.params).await;
-    (id.map(|id| reply(id, result)), subscribe)
+    (id.map(|id| reply(id, result)), stream)
 }
 
 async fn call(m: &Arc<Manager>, method: &str, params: Value) -> Result<Value, RpcError> {
@@ -157,7 +196,16 @@ async fn call(m: &Arc<Manager>, method: &str, params: Value) -> Result<Value, Rp
         method::TRACK => ok(m.track(parse::<TrackParams>(params)?)),
         method::TRACK_UPDATE => ok(m.track_update(parse::<TrackUpdate>(params)?)),
         method::UNTRACK => ok(m.untrack(parse::<IdParams>(params)?.id).map(|()| true)),
-        method::SUBSCRIBE => Ok(Value::Bool(true)),
+        method::SUBSCRIBE | method::SESSION => Ok(Value::Bool(true)),
+        method::ANSWER => {
+            m.outside.answer(parse::<AnswerParams>(params)?);
+            Ok(Value::Bool(true))
+        }
+        method::SET_NETWORK => {
+            let p: NetworkParams = parse(params)?;
+            m.set_network(p.online, p.metered);
+            Ok(Value::Bool(true))
+        }
         other => Err(RpcError::new(RpcError::METHOD_NOT_FOUND, format!("unknown method {other}"))),
     }
 }

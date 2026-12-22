@@ -83,6 +83,7 @@ Kirigami.Dialog {
 
             QQC2.Label {
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 text: tile.caption
                 font: Kirigami.Theme.smallFont
                 color: Kirigami.Theme.disabledTextColor
@@ -91,6 +92,7 @@ Kirigami.Dialog {
             Kirigami.Heading {
                 Layout.fillWidth: true
                 level: 3
+                textFormat: Text.PlainText
                 text: tile.value
                 font.features: { "tnum": 1 }
                 elide: Text.ElideRight
@@ -100,7 +102,8 @@ Kirigami.Dialog {
 
     component ActionButton: QQC2.ToolButton {
         display: QQC2.AbstractButton.IconOnly
-        QQC2.ToolTip.text: text
+        // "<" + U+2060: this control would take text that looks like HTML as HTML.
+        QQC2.ToolTip.text: text.replace(/</g, "<\u2060")
         QQC2.ToolTip.visible: hovered
         QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
     }
@@ -132,6 +135,7 @@ Kirigami.Dialog {
 
                 QQC2.Label {
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: taskState.label
                     color: taskState.color
                     font.weight: Font.DemiBold
@@ -139,6 +143,7 @@ Kirigami.Dialog {
                 }
                 QQC2.Label {
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: !dialog.task ? ""
                         : dialog.task.status === "failed" ? dialog.task.error
                         : dialog.task.status === "completed" ? Fmt.bytes(dialog.task.size > 0 ? dialog.task.size : dialog.task.received)
@@ -281,6 +286,7 @@ Kirigami.Dialog {
                         color: [map.doneColor, map.activeColor, map.trackColor][parent.index]
                     }
                     QQC2.Label {
+                        textFormat: Text.PlainText
                         text: parent.modelData
                         font: Kirigami.Theme.smallFont
                         color: Kirigami.Theme.disabledTextColor
@@ -288,6 +294,7 @@ Kirigami.Dialog {
                 }
             }
             QQC2.Label {
+                textFormat: Text.PlainText
                 text: !map.map ? "" : map.map.segments.length === 1 ? qsTr("1 segment") : qsTr("%1 segments").arg(map.map.segments.length)
                 font: Kirigami.Theme.smallFont
                 color: Kirigami.Theme.disabledTextColor
@@ -310,6 +317,7 @@ Kirigami.Dialog {
                 QQC2.Label {
                     Layout.fillWidth: true
                     Layout.preferredWidth: Kirigami.Units.gridUnit * 18
+                    textFormat: Text.PlainText
                     text: dialog.task ? dialog.task.url : ""
                     elide: Text.ElideMiddle
                 }
@@ -324,11 +332,13 @@ Kirigami.Dialog {
                 Layout.fillWidth: true
                 Layout.preferredWidth: Kirigami.Units.gridUnit * 18
                 Layout.maximumWidth: Kirigami.Units.gridUnit * 22
+                textFormat: Text.PlainText
                 text: dialog.task ? dialog.task.dir : ""
                 elide: Text.ElideMiddle
             }
             QQC2.Label {
                 Kirigami.FormData.label: qsTr("Size:")
+                textFormat: Text.PlainText
                 text: !dialog.task ? "" : dialog.task.size >= 0 ? Fmt.bytes(dialog.task.size) : qsTr("Unknown")
             }
             QQC2.Label {
@@ -336,6 +346,7 @@ Kirigami.Dialog {
                 Kirigami.FormData.label: qsTr("Resumable:")
                 Layout.fillWidth: true
                 Layout.maximumWidth: Kirigami.Units.gridUnit * 22
+                textFormat: Text.PlainText
                 text: dialog.task && dialog.task.resumable ? qsTr("Yes") : qsTr("No, the server does not support it")
                 elide: Text.ElideRight
             }
@@ -344,6 +355,7 @@ Kirigami.Dialog {
                 visible: dialog.tracked
                 Layout.fillWidth: true
                 Layout.maximumWidth: Kirigami.Units.gridUnit * 22
+                textFormat: Text.PlainText
                 text: dialog.tracked ? qsTr("%1, for %2. Pause, resume and remove are passed to %2.").arg(dialog.task.via).arg(Fmt.appName(dialog.task.source)) : ""
                 wrapMode: Text.WordWrap
             }

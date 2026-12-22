@@ -149,6 +149,7 @@ async fn every_command_of_the_page_runs_and_prints_what_the_fixtures_say() {
         db: Some(dir.join("h.db")),
         download_dir: downloads.clone(),
         system_integration: false,
+        sandboxed: false,
     };
     // oysterAV's part, stood in for: everything is clean.
     let fake = dir.join("oyst-cli");

@@ -54,6 +54,7 @@ async fn hauler_curl_takes_files_and_passes_the_rest_on() {
         db: Some(dir.join("h.db")),
         download_dir: dir.join("dl"),
         system_integration: false,
+        sandboxed: false,
     };
     let daemon = tokio::spawn(run(config, stop.clone()));
     let mut client = loop {

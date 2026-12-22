@@ -25,6 +25,7 @@ async fn start(dir: &Path) -> (Client, CancellationToken, tokio::task::JoinHandl
         db: Some(dir.join("hauler.db")),
         download_dir: dir.join("downloads"),
         system_integration: false,
+        sandboxed: false,
     };
     let stop = CancellationToken::new();
     let handle = tokio::spawn(run(config, stop.clone()));

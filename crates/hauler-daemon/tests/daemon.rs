@@ -25,6 +25,7 @@ impl Daemon {
             db: Some(dir.join("hauler.db")),
             download_dir: downloads,
             system_integration: false,
+            sandboxed: false,
         };
         let stop = CancellationToken::new();
         let handle = tokio::spawn(run(config, stop.clone()));

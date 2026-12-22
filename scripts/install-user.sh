@@ -18,7 +18,9 @@ install -Dm755 target/release/hauler-desktop "$BINDIR/hauler-desktop"
 mkdir -p "$APPDIR"
 sed "s|^Exec=hauler-desktop|Exec=$BINDIR/hauler-desktop|" dist/hauler.desktop > "$APPDIR/hauler.desktop"
 install -Dm644 dist/systemd/hauler.socket "$UNITDIR/hauler.socket"
-sed "s|@BINDIR@|$BINDIR|" dist/systemd/hauler.service > "$UNITDIR/hauler.service"
+for unit in hauler.service hauler-session.service; do
+    sed "s|@BINDIR@|$BINDIR|" "dist/systemd/$unit" > "$UNITDIR/$unit"
+done
 mkdir -p "$DATADIR/dbus-1/services"
 sed "s|^Exec=/usr/bin/haulerd|Exec=$BINDIR/haulerd|" uq/dbus/org.hauler.Hauler1.service \
     > "$DATADIR/dbus-1/services/org.hauler.Hauler1.service"

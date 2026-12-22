@@ -143,16 +143,21 @@ fn only_a_whole_http_url_is_offered() {
 
 #[tokio::test]
 async fn long_urls_get_a_token_that_activates_them() {
-    let m = Manager::new(Store::in_memory().unwrap(), &std::env::temp_dir()).unwrap();
-    let p = LauncherProvider::new(m.clone());
+    let dir = tempfile::tempdir().unwrap();
+    let socket = dir.path().join("run/hauler.sock");
+    let m = Manager::new(Store::in_memory().unwrap(), dir.path()).unwrap();
+    let listener = tokio::net::UnixListener::from_std(crate::socket::bind(&socket).unwrap()).unwrap();
+    tokio::spawn(crate::rpc::serve(listener, m.clone(), Default::default()));
+    let (mirror, _follow) = crate::session::Mirror::connect(&socket).await.unwrap();
+    let p = LauncherProvider::new(mirror);
     let long = format!("https://example.com/{}", "a".repeat(MAX_ID_BYTES));
     let rows = p.search(long.clone());
     assert_eq!(rows.len(), 1);
     let id = rows[0].0.clone();
     assert!(id.len() <= MAX_ID_BYTES && id != long, "{id}");
     assert_eq!(p.search(long.clone())[0].0, id, "the same URL keeps its token");
-    p.activate(id, "download".into()).unwrap();
+    p.activate(id, "download".into()).await.unwrap();
     assert_eq!(m.list().iter().map(|t| t.url.clone()).collect::<Vec<_>>(), [long]);
-    assert!(p.activate("hauler-url:999".into(), String::new()).is_err());
-    assert!(p.activate("https://example.com/".into(), "open".into()).is_err());
+    assert!(p.activate("hauler-url:999".into(), String::new()).await.is_err());
+    assert!(p.activate("https://example.com/".into(), "open".into()).await.is_err());
 }

@@ -56,6 +56,7 @@ async fn apps_hand_their_downloads_to_hauler() {
         db: Some(dir.join("h.db")),
         download_dir: downloads,
         system_integration: false,
+        sandboxed: false,
     };
     let daemon = tokio::spawn(run(config, stop.clone()));
     let mut client = loop {

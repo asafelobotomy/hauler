@@ -101,6 +101,7 @@ Kirigami.Dialog {
             }
             QQC2.Label {
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 text: parent.empty ? qsTr("Only http and https links are downloaded")
                     : parent.bad ? qsTr("No http or https links found")
                     : dialog.urls.length === 1 ? qsTr("1 link found") : qsTr("%1 links found").arg(dialog.urls.length)
