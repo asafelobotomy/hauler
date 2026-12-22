@@ -29,6 +29,9 @@ Kirigami.ApplicationWindow {
     minimumWidth: Kirigami.Units.gridUnit * 22
     minimumHeight: Kirigami.Units.gridUnit * 16
 
+    // The same object for dialogs built later: there, `backend` would name their own property.
+    readonly property alias service: backend
+
     function showWindow() {
         root.show();
         root.raise();
@@ -36,7 +39,7 @@ Kirigami.ApplicationWindow {
     }
 
     function openAdd(text) {
-        addDialog.openWith(text ?? "");
+        addDialog.get().openWith(text ?? "");
     }
 
     function openSettings() {
@@ -96,7 +99,7 @@ Kirigami.ApplicationWindow {
                 shot();
                 // Smoke test: links given on the command line get submitted.
                 if (backend.initialUrls !== "")
-                    addDialog.submit();
+                    addDialog.get().submit();
                 // Prefer a running download: its segment map is the interesting one.
                 let pick = -1;
                 for (let i = 0; i < tasks.count && pick < 0; ++i) {
@@ -111,7 +114,7 @@ Kirigami.ApplicationWindow {
                 root.openAdd("https://example.com/files/big-file.iso");
             } else if (step === 3) {
                 shot();
-                addDialog.close();
+                addDialog.get().close();
                 root.openSettings();
             } else if (step === 4) {
                 shot();
@@ -159,11 +162,12 @@ Kirigami.ApplicationWindow {
         }
     }
 
-    AddDialog {
+    Lazy {
         id: addDialog
-
-        backend: backend
-        settings: root.settings
+        AddDialog {
+            backend: root.service
+            settings: root.settings
+        }
     }
 
     // Drop links or text from a browser to queue them.
