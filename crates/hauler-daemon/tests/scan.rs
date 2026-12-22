@@ -65,6 +65,7 @@ async fn downloads_are_scanned_when_asked_and_when_the_setting_is_on() {
             db: Some(dir.join("hauler.db")),
             download_dir: downloads.clone(),
             system_integration: false,
+            sandboxed: false,
         },
         stop.clone(),
     ));
@@ -108,6 +109,7 @@ async fn downloads_are_scanned_when_asked_and_when_the_setting_is_on() {
             db: Some(dir.join("hauler.db")),
             download_dir: downloads,
             system_integration: false,
+            sandboxed: false,
         },
         stop.clone(),
     ));

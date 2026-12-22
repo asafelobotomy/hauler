@@ -3,10 +3,12 @@ Description=hauler download daemon
 Documentation=https://github.com/asafelobotomy/hauler
 Requires=hauler.socket
 After=hauler.socket
+# Its part in your session (D-Bus, notifications, scans), outside the sandbox below.
+Wants=hauler-session.service
 
 [Service]
 Type=simple
-ExecStart=@BINDIR@/haulerd
+ExecStart=@BINDIR@/haulerd --sandboxed
 Restart=on-failure
 # Give running downloads time to flush and save their progress.
 TimeoutStopSec=15
@@ -14,9 +16,11 @@ TimeoutStopSec=15
 # The sandbox. haulerd reads what servers send it, so it gets no more of the machine than a
 # download manager needs. It saves wherever you tell it to, so your home folder, removable
 # drives and the temporary folders stay writable; the system does not, and the places that
-# hold keys and sign-ins are not there for it at all. The app that opens a finished file and
-# oysterAV's scan are started outside this sandbox (systemd-run --user; see
-# crates/hauler-daemon/src/outside.rs).
+# hold keys and sign-ins are not there for it at all. Neither is your session: it can't open a
+# Unix socket, so there is no D-Bus, no systemd, no compositor and no terminal it could have
+# start a program outside the sandbox. What needs those (org.hauler.Hauler1, notifications,
+# oysterAV's scan, the keyring, sleep) is hauler-session.service's, which connects to haulerd
+# (crates/hauler-daemon/src/outside.rs).
 NoNewPrivileges=yes
 ProtectSystem=strict
 ReadWritePaths=%h -/run/media -/media -/mnt -/tmp -/var/tmp
@@ -24,10 +28,11 @@ InaccessiblePaths=-%h/.ssh -%h/.gnupg -%h/.local/share/keyrings -%h/.password-st
 InaccessiblePaths=-%h/.config/gh -%h/.git-credentials -%h/.netrc -%h/.aws -%h/.kube -%h/.docker
 InaccessiblePaths=-%h/.mozilla -%h/.thunderbird -%h/.config/BraveSoftware -%h/.config/chromium
 InaccessiblePaths=-%h/.config/google-chrome -%h/.config/vivaldi -%h/.claude -%h/.claude.json
-# Units it must not be able to rewrite (its own included).
-ReadOnlyPaths=-%h/.config/systemd -%h/.config/autostart -%h/.config/environment.d
-ReadOnlyPaths=-%h/.bashrc -%h/.bash_profile -%h/.profile -%h/.zshrc -%h/.zshenv -%h/.config/fish
-ReadOnlyPaths=-%h/.config/hypr -%h/.config/uq -%h/.local/bin
+# What starts programs by itself must not be rewritten: units (its own included), autostart,
+# D-Bus services, shell and desktop settings.
+ReadOnlyPaths=-%h/.config -%h/.local/bin
+ReadOnlyPaths=-%h/.local/share/systemd -%h/.local/share/dbus-1 -%h/.local/share/applications
+ReadOnlyPaths=-%h/.bashrc -%h/.bash_profile -%h/.bash_login -%h/.profile -%h/.zshrc -%h/.zshenv -%h/.zprofile
 ProtectKernelTunables=yes
 ProtectKernelModules=yes
 ProtectKernelLogs=yes
@@ -41,9 +46,14 @@ RestrictSUIDSGID=yes
 LockPersonality=yes
 MemoryDenyWriteExecute=yes
 SystemCallArchitectures=native
+SystemCallFilter=@system-service
+# io_uring opens sockets past the address family filter below.
+SystemCallFilter=~io_uring_setup io_uring_enter io_uring_register
+SystemCallErrorNumber=EPERM
 CapabilityBoundingSet=
-# Unix: its socket and D-Bus (notifications, the keyring, sleep). Netlink: network changes.
-RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+# No AF_UNIX: hauler.socket hands it the one socket it answers on. With another in reach (the
+# session bus, systemd's) it could start programs outside the sandbox. Netlink: name lookups.
+RestrictAddressFamilies=AF_INET AF_INET6 AF_NETLINK
 
 [Install]
 Also=hauler.socket

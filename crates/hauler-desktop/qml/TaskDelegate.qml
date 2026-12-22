@@ -210,12 +210,14 @@ QQC2.ItemDelegate {
 
                 QQC2.Label {
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: item.displayName
                     elide: Text.ElideMiddle
                     font.weight: Font.DemiBold
                 }
                 QQC2.Label {
                     visible: item.size > 0 && item.status !== "completed" && item.status !== "failed"
+                    textFormat: Text.PlainText
                     text: Fmt.percent(item.fraction)
                     font.features: { "tnum": 1 }
                     color: Kirigami.Theme.disabledTextColor
@@ -234,6 +236,7 @@ QQC2.ItemDelegate {
                 spacing: Kirigami.Units.smallSpacing
 
                 QQC2.Label {
+                    textFormat: Text.PlainText
                     text: taskState.label
                     font: Kirigami.Theme.smallFont
                     color: taskState.color
@@ -245,6 +248,7 @@ QQC2.ItemDelegate {
                     readonly property string detail: item.detailText()
 
                     visible: detail !== ""
+                    textFormat: Text.PlainText
                     text: "· " + detail
                     elide: Text.ElideRight
                     font.pointSize: Kirigami.Theme.smallFont.pointSize
@@ -252,7 +256,8 @@ QQC2.ItemDelegate {
                     color: item.status === "failed" || item.scanState === "threat" ? Kirigami.Theme.negativeTextColor : Kirigami.Theme.disabledTextColor
                     opacity: item.status === "failed" ? 0.8 : 1
 
-                    QQC2.ToolTip.text: item.error
+                    // "<" + U+2060: this control would take text that looks like HTML as HTML.
+                    QQC2.ToolTip.text: (item.error || "").replace(/</g, "<\u2060")
                     QQC2.ToolTip.visible: item.status === "failed" && truncated && hoverHandler.hovered
                     QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
 
@@ -388,6 +393,7 @@ QQC2.ItemDelegate {
             ColumnLayout {
                 QQC2.Label {
                     visible: row.via !== ""
+                    textFormat: Text.PlainText
                     text: row.status === "completed" || row.status === "failed" ? qsTr("Its files stay where %1 put them.").arg(Fmt.appName(row.source))
                         : qsTr("%1 stops it; its files stay.").arg(Fmt.appName(row.source))
                 }

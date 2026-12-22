@@ -11,9 +11,9 @@ use std::time::{Duration, Instant};
 
 use futures_util::StreamExt;
 use hauler_daemon::bus::{self, BUS_NAME, INTERFACE, PATH, PROVIDER_PATH};
-use hauler_daemon::store::Store;
-use hauler_daemon::{Manager, check_url};
-use hauler_ipc::SettingsPatch;
+use hauler_daemon::session::Mirror;
+use hauler_daemon::{Config, check_url, run};
+use hauler_ipc::{Client, SettingsPatch};
 use hauler_testserver::{Config as ServerConfig, spawn};
 use tokio_util::sync::CancellationToken;
 use zbus::OwnedVariant;
@@ -131,14 +131,21 @@ async fn status_interface_and_provider_on_a_private_bus() {
 
     let downloads = dir.join("downloads");
     std::fs::create_dir_all(&downloads).unwrap();
-    let manager = Manager::new(Store::in_memory().unwrap(), &downloads).unwrap();
-    manager.set_settings(SettingsPatch { connections: Some(1), ..Default::default() }).unwrap();
+    // As under systemd: haulerd sandboxed, and the bus held by a session helper on its socket.
+    let socket = dir.join("run/hauler.sock");
     let stop = CancellationToken::new();
-    let scheduler = tokio::spawn(manager.clone().run(stop.clone()));
+    let config =
+        Config { socket: socket.clone(), db: None, download_dir: downloads, system_integration: true, sandboxed: true };
+    let daemon = tokio::spawn(run(config, stop.clone()));
+    eventually("haulerd", async || Client::connect(&socket).await.ok().map(|_| ())).await;
+    let mut client = Client::connect(&socket).await.unwrap();
+    client.set_settings(&SettingsPatch { connections: Some(1), ..Default::default() }).await.unwrap();
+    let (mirror, follow) = Mirror::connect(&socket).await.unwrap();
+    let follow = tokio::spawn(follow);
     let service_conn = connect(&dbus.address).await;
     let service = {
-        let (conn, manager, stop) = (service_conn.clone(), manager.clone(), stop.clone());
-        tokio::spawn(async move { bus::serve(&conn, manager, stop).await })
+        let (conn, mirror, stop) = (service_conn.clone(), mirror.clone(), stop.clone());
+        tokio::spawn(async move { bus::serve(&conn, mirror, stop).await })
     };
 
     let conn = connect(&dbus.address).await;
@@ -185,7 +192,7 @@ async fn status_interface_and_provider_on_a_private_bus() {
         assert_eq!(error_name(e), "org.freedesktop.DBus.Error.InvalidArgs", "{bad:?}");
         assert!(check_url(bad).is_err());
     }
-    assert!(manager.list().is_empty());
+    assert!(client.list().await.unwrap().is_empty());
 
     hauler.add(&server.url()).await.unwrap();
     eventually("a running download with a known size", async || {
@@ -230,7 +237,7 @@ async fn status_interface_and_provider_on_a_private_bus() {
         let signal = tokio::time::timeout(Duration::from_secs(30), finished.next()).await.unwrap().unwrap();
         let args = signal.args().unwrap();
         assert!(args.ok, "{} failed", args.name);
-        assert!(manager.list().iter().any(|t| t.id.to_string() == args.id));
+        assert!(client.list().await.unwrap().iter().any(|t| t.id.to_string() == args.id));
         names.push(args.name.clone());
     }
     names.sort();
@@ -266,18 +273,19 @@ async fn status_interface_and_provider_on_a_private_bus() {
     }
 
     // A settings page hears about saved settings and about the list shrinking.
-    manager.set_settings(SettingsPatch { history_days: Some(30), ..Default::default() }).unwrap();
+    client.set_settings(&SettingsPatch { history_days: Some(30), ..Default::default() }).await.unwrap();
     let what = tokio::time::timeout(Duration::from_secs(10), changed_what.next()).await.unwrap().unwrap();
     assert_eq!(what.args().unwrap().what, "settings");
-    let id = manager.list().first().expect("a download is left in the list").id;
-    manager.remove(id, false).await.unwrap();
+    let id = client.list().await.unwrap().first().expect("a download is left in the list").id;
+    client.remove(id, false).await.unwrap();
     let what = tokio::time::timeout(Duration::from_secs(10), changed_what.next()).await.unwrap().unwrap();
     assert_eq!(what.args().unwrap().what, "history");
 
     // Stopping gives the name up.
     stop.cancel();
     service.await.unwrap().unwrap();
-    scheduler.await.unwrap();
+    daemon.await.unwrap().unwrap();
+    follow.await.unwrap().unwrap();
     eventually("the name to go", async || {
         (!dbus_proxy.name_has_owner(BUS_NAME.try_into().unwrap()).await.unwrap()).then_some(())
     })

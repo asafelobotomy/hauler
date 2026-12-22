@@ -16,6 +16,7 @@ use tokio::task::JoinHandle;
 use tokio::time::Instant;
 use tracing::{info, warn};
 
+use crate::outside::Outside;
 use crate::store::{Store, TaskSpec};
 
 mod after;
@@ -115,6 +116,8 @@ pub struct Manager {
     events: broadcast::Sender<Event>,
     active: watch::Sender<u32>,
     wake: Notify,
+    /// What haulerd can't do from inside its sandbox.
+    pub(crate) outside: Outside,
 }
 
 fn now() -> i64 {
@@ -123,6 +126,10 @@ fn now() -> i64 {
 
 impl Manager {
     pub fn new(store: Store, default_dir: &Path) -> anyhow::Result<Arc<Self>> {
+        Self::with_outside(store, default_dir, Outside::Here)
+    }
+
+    pub(crate) fn with_outside(store: Store, default_dir: &Path, outside: Outside) -> anyhow::Result<Arc<Self>> {
         let settings = store.load_settings()?.unwrap_or_else(|| Settings::defaults(default_dir));
         // A proxy that no longer parses must not keep the daemon from starting.
         let client = engine::client_with_proxy(&settings.proxy).or_else(|e| {
@@ -168,6 +175,7 @@ impl Manager {
             events,
             active,
             wake: Notify::new(),
+            outside,
         });
         m.prune_history();
         Ok(m)

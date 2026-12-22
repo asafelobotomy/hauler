@@ -93,6 +93,7 @@ Item {
         anchors.top: parent.top
         anchors.margins: Kirigami.Units.smallSpacing
         visible: graph.peak > 0
+        textFormat: Text.PlainText
         text: qsTr("Peak %1").arg(Fmt.speed(graph.peak))
         font: Kirigami.Theme.smallFont
         color: Kirigami.Theme.disabledTextColor

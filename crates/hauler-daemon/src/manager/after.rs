@@ -10,7 +10,6 @@ use tokio_util::sync::CancellationToken;
 use tracing::{info, warn};
 
 use super::{Manager, in_handoff_lane, is_plain_name};
-use crate::keyring;
 
 /// How long "when done" waits, so a download added meanwhile, or a change of mind, stops it.
 /// Tests shorten it with `HAULER_WHEN_DONE_GRACE_MS`.
@@ -97,8 +96,8 @@ impl Manager {
         }
         let pair = format!("{}:{}", p.user, p.password);
         if p.remember {
-            let host = self.get(p.id)?.url;
-            if let Err(e) = keyring::store(&host, &pair).await {
+            let url = self.get(p.id)?.url;
+            if let Err(e) = self.outside.keep_login(&url, &pair).await {
                 warn!("[HAULER-013] could not keep the login in the keyring: {e}");
             }
         }
@@ -135,7 +134,7 @@ impl Manager {
         }
         let m = self.clone();
         tokio::spawn(async move {
-            if let Some(pair) = keyring::lookup(&url).await {
+            if let Some(pair) = m.outside.find_login(&url).await {
                 info!("download {id}: using the login kept for its host");
                 let _ = m.use_login(id, &pair);
             }
@@ -156,10 +155,10 @@ impl Manager {
         inner.when_done = Some(token.clone());
         drop(inner);
         info!("every download is done; {action} in {} s", grace().as_secs());
-        crate::notice::send(
-            "Downloads finished",
-            &format!("Hauler will {} in a minute. Turn it off in Hauler's settings to stay on.", wording(&action)),
-        );
+        let m = self.clone();
+        let body =
+            format!("Hauler will {} in a minute. Turn it off in Hauler's settings to stay on.", wording(&action));
+        tokio::spawn(async move { m.outside.notice("Downloads finished", &body).await });
         let m = self.clone();
         tokio::spawn(async move {
             tokio::select! {
@@ -175,7 +174,7 @@ impl Manager {
                 // Once only: the setting clears before the machine goes.
                 let patch = hauler_ipc::SettingsPatch { when_done: Some(String::new()), ..Default::default() };
                 let _ = m.set_settings(patch);
-                run_power(&action).await;
+                m.outside.power(action == "poweroff").await;
             }
         });
     }
@@ -190,17 +189,6 @@ impl Manager {
 
 fn wording(action: &str) -> &'static str {
     if action == "poweroff" { "power off the computer" } else { "suspend the computer" }
-}
-
-/// `systemctl suspend` or `poweroff` (logind lets the active session's user do both). Tests
-/// put another program in `HAULER_POWER_COMMAND`.
-async fn run_power(action: &str) {
-    let verb = if action == "poweroff" { "poweroff" } else { "suspend" };
-    let program = std::env::var("HAULER_POWER_COMMAND").unwrap_or_else(|_| "systemctl".into());
-    match tokio::process::Command::new(program).arg(verb).status().await {
-        Ok(s) if s.success() => info!("asked systemd to {verb}"),
-        r => warn!("[HAULER-014] systemctl {verb} failed: {r:?}"),
-    }
 }
 
 /// `dir/stem`, or `dir/stem (1)` and so on when that is taken.

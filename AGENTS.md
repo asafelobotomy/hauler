@@ -5,6 +5,7 @@ Fast, resumable multi-connection downloader for Linux: engine library, `hauler` 
 ## Commands
 - Build: `cargo build --workspace` (the desktop crate needs Qt 6, Kirigami, KItemModels, qqc2-desktop-style and cmake).
 - Test: `cargo test --workspace --locked`.
+- Sandbox (`dist/systemd`): `BINDIR=$PWD/target/debug sh tests/sandbox/run.sh` under a real systemd user session (CI job "Sandbox"). haulerd must not get a way to the session: what needs D-Bus or a program outside goes through `crates/hauler-ipc/src/session.rs` and `haulerd --session`.
 - Format: `cargo fmt --all --check` (`rustfmt.toml`: max_width 120).
 - Lint: `cargo clippy --workspace --all-targets --locked -- -D warnings`.
 - File length: `scripts/check-loc.sh` (CI fails if any `.rs`, `.qml`, `.cpp`, `.h` or `.sh` file under `crates/` or `scripts/` exceeds 400 lines; split into modules).

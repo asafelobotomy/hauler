@@ -14,7 +14,7 @@ use tracing::info;
 use zbus::Variant;
 
 use crate::browser_sync;
-use crate::manager::Manager;
+use crate::session::Mirror;
 
 /// The `.desktop` file the notification service uses for the icon, app name and View.
 pub const DESKTOP_ENTRY: &str = "hauler";
@@ -65,15 +65,15 @@ pub fn problem(before: Option<&TaskInfo>, task: &TaskInfo) -> Option<Problem> {
     Some(Problem::Failed { name, error: task.error.clone().unwrap_or_else(|| "unknown error".into()) })
 }
 
-pub async fn run(manager: Arc<Manager>, shutdown: CancellationToken) {
+pub async fn run(mirror: Arc<Mirror>, shutdown: CancellationToken) {
     let conn = match zbus::Connection::session().await {
         Ok(c) => c,
         Err(e) => return info!("no session bus, notifications off: {e}"),
     };
     let Ok(notifier) = NotificationsProxy::new(&conn).await else { return };
-    let mut events = manager.subscribe();
-    let mut tasks: HashMap<TaskId, TaskInfo> = manager.list().into_iter().map(|t| (t.id, t)).collect();
-    let mut browser = browser_sync::wanted(manager.settings().handoff_browser);
+    let mut events = mirror.subscribe();
+    let mut tasks: HashMap<TaskId, TaskInfo> = mirror.list().into_iter().map(|t| (t.id, t)).collect();
+    let mut browser = browser_sync::wanted(mirror.settings().handoff_browser);
 
     loop {
         let event = tokio::select! {

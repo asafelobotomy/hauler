@@ -8,7 +8,8 @@ use std::sync::{Arc, Mutex};
 use hauler_ipc::AddParams;
 
 use super::hauler1::to_fdo;
-use crate::manager::{Manager, check_url};
+use crate::manager::check_url;
+use crate::session::Mirror;
 
 /// `(id, title, subtitle, icon, actions as a JSON list, score)`.
 pub type Row = (String, String, String, String, String, f64);
@@ -35,14 +36,14 @@ pub fn offer(query: &str) -> Option<String> {
 }
 
 pub struct LauncherProvider {
-    manager: Arc<Manager>,
+    mirror: Arc<Mirror>,
     /// `(token, url)` for URLs too long to be an id, newest last.
     tokens: Mutex<(u64, VecDeque<(String, String)>)>,
 }
 
 impl LauncherProvider {
-    pub fn new(manager: Arc<Manager>) -> Self {
-        Self { manager, tokens: Mutex::new((0, VecDeque::new())) }
+    pub fn new(mirror: Arc<Mirror>) -> Self {
+        Self { mirror, tokens: Mutex::new((0, VecDeque::new())) }
     }
 
     fn id_for(&self, url: String) -> String {
@@ -80,11 +81,11 @@ impl LauncherProvider {
         vec![(id, TITLE.into(), url, ICON.into(), format!("[\"{ACTION}\"]"), SCORE)]
     }
 
-    pub fn activate(&self, id: String, action: String) -> zbus::fdo::Result<()> {
+    pub async fn activate(&self, id: String, action: String) -> zbus::fdo::Result<()> {
         if !action.is_empty() && action != ACTION {
             return Err(zbus::fdo::Error::InvalidArgs(format!("unknown action {action:?}")));
         }
         let url = self.url_for(&id).ok_or_else(|| zbus::fdo::Error::InvalidArgs("unknown item".into()))?;
-        self.manager.add(AddParams { url, ..Default::default() }).map(|_| ()).map_err(to_fdo)
+        self.mirror.add(AddParams { url, ..Default::default() }).await.map(|_| ()).map_err(to_fdo)
     }
 }

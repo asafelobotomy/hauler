@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use clap::Parser;
-use hauler_daemon::{Config, default_db_path, default_download_dir, run};
+use hauler_daemon::{Config, default_db_path, default_download_dir, run, session};
 use tokio::signal::unix::{SignalKind, signal};
 use tokio_util::sync::CancellationToken;
 
@@ -25,6 +25,14 @@ struct Args {
     /// the org.hauler.Hauler1 session-bus interface.
     #[arg(long)]
     no_system: bool,
+    /// Run without a way to the session, as in hauler.service's sandbox: what needs the session
+    /// is asked of `haulerd --session`.
+    #[arg(long)]
+    sandboxed: bool,
+    /// Be the session helper of the haulerd on the socket (hauler-session.service): serve
+    /// org.hauler.Hauler1, show notifications, have oysterAV scan, use the keyring.
+    #[arg(long, conflicts_with_all = ["sandboxed", "db", "no_system"])]
+    session: bool,
 }
 
 #[tokio::main]
@@ -32,13 +40,7 @@ async fn main() -> anyhow::Result<()> {
     let args = Args::parse();
     let db = args.db.unwrap_or_else(default_db_path);
     init_logging(&db);
-    let config = Config {
-        socket: args.socket.unwrap_or_else(hauler_ipc::default_socket_path),
-        db: Some(db),
-        download_dir: default_download_dir(),
-        system_integration: !args.no_system,
-    };
-
+    let socket = args.socket.unwrap_or_else(hauler_ipc::default_socket_path);
     let shutdown = CancellationToken::new();
     let on_signal = shutdown.clone();
     let mut term = signal(SignalKind::terminate())?;
@@ -50,6 +52,19 @@ async fn main() -> anyhow::Result<()> {
         }
         on_signal.cancel();
     });
+    if args.session {
+        // A failure when haulerd went away by itself, so systemd starts this again with it.
+        anyhow::ensure!(session::run(&socket, shutdown).await?, "haulerd went away");
+        return Ok(());
+    }
+    let config = Config {
+        socket,
+        db: Some(db),
+        download_dir: default_download_dir(),
+        system_integration: !args.no_system,
+        sandboxed: args.sandboxed,
+    };
+
     run(config, shutdown).await
 }
 

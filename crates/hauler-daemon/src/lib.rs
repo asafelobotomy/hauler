@@ -16,6 +16,7 @@ mod notice;
 mod outside;
 mod rpc;
 mod scan;
+pub mod session;
 mod socket;
 pub mod store;
 mod system;
@@ -35,6 +36,9 @@ pub struct Config {
     /// D-Bus: sleep inhibition, NetworkManager monitoring, desktop
     /// notifications and `org.hauler.Hauler1` on the session bus.
     pub system_integration: bool,
+    /// haulerd is in `hauler.service`'s sandbox and can't reach the session: `haulerd --session`
+    /// does what `system_integration` and [`outside`] stand for.
+    pub sandboxed: bool,
 }
 
 /// `$XDG_STATE_HOME/hauler/hauler.db`, else `~/.local/state/hauler/hauler.db`.
@@ -58,7 +62,8 @@ pub async fn run(config: Config, shutdown: CancellationToken) -> anyhow::Result<
         }
         None => store::Store::in_memory()?,
     };
-    let manager = Manager::new(store, &config.download_dir)?;
+    let outside = if config.sandboxed { outside::Outside::session() } else { outside::Outside::Here };
+    let manager = Manager::with_outside(store, &config.download_dir, outside)?;
 
     let (listener, owns_socket) = match socket::from_systemd() {
         Some(l) => {
@@ -73,11 +78,13 @@ pub async fn run(config: Config, shutdown: CancellationToken) -> anyhow::Result<
     };
     let listener = tokio::net::UnixListener::from_std(listener)?;
 
-    if config.system_integration {
-        tokio::spawn(system::inhibit_sleep(manager.active_watch(), shutdown.clone()));
-        tokio::spawn(system::watch_network(manager.clone(), shutdown.clone()));
-        tokio::spawn(desktop::run(manager.clone(), shutdown.clone()));
-        tokio::spawn(bus::run(manager.clone(), shutdown.clone()));
+    if config.system_integration && !config.sandboxed {
+        let (socket, shutdown) = (config.socket.clone(), shutdown.clone());
+        tokio::spawn(async move {
+            if let Err(e) = session::run(&socket, shutdown).await {
+                tracing::warn!("[HAULER-002] no part in the session: {e}");
+            }
+        });
     }
     let scheduler = tokio::spawn(manager.clone().run(shutdown.clone()));
     rpc::serve(listener, manager.clone(), shutdown.clone()).await;

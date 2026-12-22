@@ -2,10 +2,13 @@
 //! stopping it again when the app exits.
 
 use std::path::PathBuf;
+use std::process::Stdio;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-/// Start `haulerd` when socket activation is not set up: next to this
-/// binary first (a development build), then from `$PATH`.
+/// Start `haulerd` when socket activation is not set up: through systemd, which runs it in
+/// its sandbox (`hauler.service`), else next to this binary (a development build), then from
+/// `$PATH`.
 ///
 /// Its output goes where ours does, so a failure to start is visible, and a
 /// thread waits on it so it never lingers as a zombie if it exits early.
@@ -14,10 +17,14 @@ pub fn spawn_daemon() {
     if SPAWNED.lock().unwrap().as_ref().is_some_and(|(_, reaper)| !reaper.is_finished()) {
         return;
     }
+    if start_unit() {
+        UNIT_STARTED.store(true, Ordering::Relaxed);
+        return;
+    }
     let sibling = std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.join("haulerd")));
     let program = sibling.filter(|p| p.exists()).unwrap_or_else(|| PathBuf::from("haulerd"));
     let mut command = std::process::Command::new(&program);
-    command.stdin(std::process::Stdio::null());
+    command.stdin(Stdio::null());
     // If this app dies without stopping it (a crash, a kill), the kernel
     // sends the daemon SIGTERM so it saves progress and exits instead of
     // running on orphaned.
@@ -52,6 +59,22 @@ pub fn spawn_daemon() {
     }
 }
 
+/// Have systemd listen on hauler.socket; haulerd starts, sandboxed, when we connect. False
+/// without systemd or the unit, for a socket of our own, and for a development build.
+fn start_unit() -> bool {
+    let installed = std::env::current_exe().is_ok_and(|p| p.starts_with("/usr/bin"));
+    installed && std::env::var_os("HAULER_SOCKET").is_none() && systemctl(&["start", "hauler.socket"])
+}
+
+fn systemctl(args: &[&str]) -> bool {
+    let mut c = std::process::Command::new("systemctl");
+    c.arg("--user").args(args).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+    c.status().is_ok_and(|s| s.success())
+}
+
+/// This app had systemd start haulerd, so haulerd stops with it, as one it spawned does.
+static UNIT_STARTED: AtomicBool = AtomicBool::new(false);
+
 /// The daemon this app started, if any: its pid and the thread waiting on it.
 static SPAWNED: std::sync::Mutex<Option<(u32, std::thread::JoinHandle<()>)>> = std::sync::Mutex::new(None);
 
@@ -59,6 +82,9 @@ static SPAWNED: std::sync::Mutex<Option<(u32, std::thread::JoinHandle<()>)>> = s
 /// A daemon this app started belongs to it, so it must
 /// not outlive us. A daemon from systemd or started elsewhere is left alone.
 pub fn stop_spawned_daemon() {
+    if UNIT_STARTED.swap(false, Ordering::Relaxed) {
+        systemctl(&["stop", "hauler.socket", "hauler.service"]);
+    }
     let Some((pid, reaper)) = SPAWNED.lock().unwrap().take() else { return };
     // Already exited and reaped: its pid may belong to another process now.
     if reaper.is_finished() {

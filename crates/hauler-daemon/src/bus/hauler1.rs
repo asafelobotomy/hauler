@@ -8,18 +8,18 @@ use zbus::object_server::SignalEmitter;
 use zbus::{OwnedVariant, Variant};
 
 use super::aggregate;
-use crate::manager::Manager;
+use crate::session::Mirror;
 
 /// At most this many entries come back from `Queue`.
 pub const QUEUE_MAX: usize = 50;
 
 pub struct Hauler1 {
-    manager: Arc<Manager>,
+    mirror: Arc<Mirror>,
 }
 
 impl Hauler1 {
-    pub fn new(manager: Arc<Manager>) -> Self {
-        Self { manager }
+    pub fn new(mirror: Arc<Mirror>) -> Self {
+        Self { mirror }
     }
 }
 
@@ -66,41 +66,41 @@ impl Hauler1 {
     /// Running downloads.
     #[zbus(property)]
     fn active_count(&self) -> u32 {
-        aggregate(&self.manager.list()).active
+        aggregate(&self.mirror.list()).active
     }
 
     /// Downloads waiting for a slot or for the network.
     #[zbus(property)]
     fn queued_count(&self) -> u32 {
-        aggregate(&self.manager.list()).queued
+        aggregate(&self.mirror.list()).queued
     }
 
     /// Bytes received across running and queued downloads.
     #[zbus(property)]
     fn bytes_done(&self) -> u64 {
-        aggregate(&self.manager.list()).bytes_done
+        aggregate(&self.mirror.list()).bytes_done
     }
 
     /// Their total size; 0 while any of them has an unknown size.
     #[zbus(property)]
     fn bytes_total(&self) -> u64 {
-        aggregate(&self.manager.list()).bytes_total
+        aggregate(&self.mirror.list()).bytes_total
     }
 
     /// Pause every running, queued or waiting download.
-    fn pause_all(&self) {
-        self.manager.pause_all();
+    async fn pause_all(&self) -> zbus::fdo::Result<()> {
+        self.mirror.pause_all().await.map(|_| ()).map_err(to_fdo)
     }
 
     /// Resume every paused or failed download.
-    fn resume_all(&self) {
-        self.manager.resume_all();
+    async fn resume_all(&self) -> zbus::fdo::Result<()> {
+        self.mirror.resume_all().await.map(|_| ()).map_err(to_fdo)
     }
 
     /// Queue `url` with the default settings. The URL is checked exactly as
     /// `hauler add` has it checked: an http or https URL, else `InvalidArgs`.
-    fn add(&self, url: String) -> zbus::fdo::Result<()> {
-        self.manager.add(AddParams { url, again: true, ..Default::default() }).map(|_| ()).map_err(to_fdo)
+    async fn add(&self, url: String) -> zbus::fdo::Result<()> {
+        self.mirror.add(AddParams { url, again: true, ..Default::default() }).await.map(|_| ()).map_err(to_fdo)
     }
 
     /// Unfinished downloads, at most 50, keyed by their position ("000",
@@ -108,7 +108,7 @@ impl Hauler1 {
     /// (s), `name` (s), `state` (s), `received` (t), `size` (t, 0 when
     /// unknown) and `speed` (t, bytes per second).
     fn queue(&self) -> HashMap<String, OwnedVariant> {
-        queue_order(self.manager.list()).iter().enumerate().map(|(i, t)| (format!("{i:03}"), entry(t))).collect()
+        queue_order(self.mirror.list()).iter().enumerate().map(|(i, t)| (format!("{i:03}"), entry(t))).collect()
     }
 
     /// Something a settings page shows changed outside the queue's numbers:
