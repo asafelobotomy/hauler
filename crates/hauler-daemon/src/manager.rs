@@ -5,12 +5,12 @@
 //! through [`Manager::on_prepared`] and [`Manager::on_finished`].
 
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use hauler_engine::{self as engine, CancellationToken, Limiter, Progress};
-use hauler_ipc::{Event, Handoff, NetworkState, RpcError, ScanState, Settings, TaskId, TaskInfo, TaskState};
+use hauler_ipc::{Event, NetworkState, RpcError, ScanState, Settings, TaskId, TaskInfo, TaskState};
 use tokio::sync::{Notify, broadcast, watch};
 use tokio::task::JoinHandle;
 use tokio::time::Instant;
@@ -121,50 +121,9 @@ fn now() -> i64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
 }
 
-/// `XDG_DOWNLOAD_DIR` from `user-dirs.dirs`, else `~/Downloads`.
-pub fn default_download_dir() -> PathBuf {
-    let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| "/".into());
-    xdg_dir("DOWNLOAD").unwrap_or_else(|| home.join("Downloads"))
-}
-
-/// `XDG_<key>_DIR` from `user-dirs.dirs`; none when unset, relative, or the home folder itself
-/// (how xdg-user-dirs marks a folder that was turned off).
-pub fn xdg_dir(key: &str) -> Option<PathBuf> {
-    let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| "/".into());
-    let config = std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from).unwrap_or_else(|| home.join(".config"));
-    let text = std::fs::read_to_string(config.join("user-dirs.dirs")).ok()?;
-    let prefix = format!("XDG_{key}_DIR=");
-    let v = text.lines().find_map(|l| l.strip_prefix(&prefix))?.trim().trim_matches('"');
-    let path = match v.strip_prefix("$HOME") {
-        Some(rest) => home.join(rest.trim_start_matches('/')),
-        None => PathBuf::from(v),
-    };
-    (path.is_absolute() && path != home).then_some(path)
-}
-
 impl Manager {
     pub fn new(store: Store, default_dir: &Path) -> anyhow::Result<Arc<Self>> {
-        let settings = store.load_settings()?.unwrap_or_else(|| Settings {
-            max_active: 3,
-            connections: 8,
-            global_limit: 0,
-            download_dir: default_dir.to_string_lossy().into_owned(),
-            pause_on_metered: true,
-            history_days: 0,
-            scrub_headers: true,
-            https_only: false,
-            min_free: 0,
-            scan_downloads: false,
-            handoff_apps: Handoff::Headless,
-            handoff_browser: Handoff::Headless,
-            handoff_system: Handoff::Off,
-            proxy: String::new(),
-            categories: true,
-            quiet_hours: String::new(),
-            quiet_limit: 0,
-            extract: false,
-            when_done: String::new(),
-        });
+        let settings = store.load_settings()?.unwrap_or_else(|| Settings::defaults(default_dir));
         // A proxy that no longer parses must not keep the daemon from starting.
         let client = engine::client_with_proxy(&settings.proxy).or_else(|e| {
             warn!("[HAULER-001] ignoring the proxy setting: {e}");

@@ -1,5 +1,6 @@
 .pragma library
 .import "logic.js" as Logic
+.import "uq-page.js" as UqPage
 // What the Downloads page checks and words when the person changes something: preset choices, typed
 // values, and the outcome of a plan. No Qt calls, so Node can test it (tests/uq/logic.test.mjs).
 // Reading and wording what hauler reports is in logic.js.
@@ -151,4 +152,43 @@ function scanSummary(t) {
     if (t.unscanned > 0)
         parts.push(plural(t.unscanned, "was never", "were never") + " scanned");
     return parts.length === 0 ? "No finished downloads yet." : parts.join(", ") + ".";
+}
+
+// ---- Changed settings ----------------------------------------------------------------------------
+
+// The rows whose id isn't their setting's key; every other row is found by its key.
+var ROWS = { https_only: "https-only", scrub_headers: "saved-logins", scan_downloads: "scan-downloads", download_dir: "folder", min_free: "reserve", history_days: "retention" };
+
+/// A default as its row shows it.
+function defaultWords(key, value) {
+    var def = Logic.PREFS.filter(function (p) { return p.key === key; })[0];
+    var opts = key === "history_days" ? retentionChoices(value) : key === "min_free" ? reserveChoices(value) : null;
+    if (opts)
+        return opts.labels[opts.index];
+    if (def && def.kind === "choice") {
+        var names = Logic.handoffChoices(def.choices);
+        return names.names[Math.max(0, names.keys.indexOf(String(value || "none")))];
+    }
+    if (def && def.kind === "size")
+        return Number(value) === 0 ? "0" : prefText(def, value);
+    return UqPage.defaultWords(value);
+}
+
+/// The rows that aren't at their default, {row: the default in words}, from parseConfig's answer:
+/// Settings marks them.
+function changedRows(config) {
+    if (!config || !config.ok)
+        return {};
+    return UqPage.changedSettings(UqPage.asSettings(config.values, config.defaults).map(function (s) {
+        return { id: ROWS[s.key] || s.key, value: s.value, "default": s["default"], words: defaultWords(s.key, s["default"]) };
+    }));
+}
+
+/// The setting a row holds and its default, as config-set takes them: {key, value}, or null.
+function defaultFor(config, row) {
+    var defaults = config && config.ok ? config.defaults : {};
+    for (var key in defaults)
+        if ((ROWS[key] || key) === row)
+            return { key: key, value: key === "when_done" ? "none" : String(defaults[key]) };
+    return null;
 }

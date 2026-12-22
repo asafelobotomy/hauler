@@ -136,6 +136,15 @@ PageHarness {
             tryVerify(() => root.named("field-max_active").text === "7");
         }
 
+        function test_a_changed_setting_is_listed_and_goes_back_to_its_default() {
+            root.fakeCtx.commands.config = root.config({ max_active: 7, scrub_headers: true });
+            root.fakeCtx.change("config");
+            tryVerify(() => Object.keys(root.pageLoader.item.changedSettings).join() === "max_active");
+            root.pageLoader.item.resetSetting("max_active");
+            tryVerify(() => root.runs("config-set").length === 1);
+            compare(root.runs("config-set")[0][2], ["max_active", "3"]);
+        }
+
         function test_a_failed_read_says_so() {
             root.fakeCtx.commands.config = { code: 1, error: "exit code 1", output: { ok: false, error: "cannot reach haulerd", code: "error" } };
             root.open();

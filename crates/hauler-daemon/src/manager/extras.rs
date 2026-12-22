@@ -6,9 +6,9 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use hauler_engine as engine;
-use hauler_ipc::{RpcError, Settings, TaskId, TaskInfo, TaskState};
+use hauler_ipc::{RpcError, Settings, TaskId, TaskInfo, TaskState, xdg_dir};
 
-use super::{Entry, Inner, Manager, check_url, in_handoff_lane, stop, xdg_dir};
+use super::{Entry, Inner, Manager, check_url, in_handoff_lane, stop};
 
 impl Entry {
     /// Where the finished file is.

@@ -19,6 +19,7 @@ fn main() {
         QmlFile::from("qml/AddDialog.qml"),
         QmlFile::from("qml/SettingsPage.qml"),
         QmlFile::from("qml/HandoffBox.qml"),
+        QmlFile::from("qml/UqChangedMark.qml"),
     ]))
     .qt_module("Gui")
     .qt_module("Quick")

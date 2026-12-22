@@ -123,7 +123,11 @@ fn schema() -> Value {
 async fn show(as_json: bool) -> anyhow::Result<ExitCode> {
     let s = connect().await?.settings().await?;
     if as_json {
-        return Ok(json::ok(json!({ "settings": values(&s), "schema": schema() })));
+        return Ok(json::ok(json!({
+            "settings": values(&s),
+            "defaults": values(&Settings::defaults(&hauler_ipc::default_download_dir())),
+            "schema": schema(),
+        })));
     }
     let size = |n: u64| if n == 0 { "none".to_string() } else { format!("{}", HumanBytes(n)) };
     println!("max_active        {}", s.max_active);

@@ -24,6 +24,8 @@ SettingsPage {
     property var history: null
     property var storage: null
     property var config: null
+    /// The rows that aren't at their default: Settings marks them and puts one back.
+    readonly property var changedSettings: Edit.changedRows(page.config)
     /// Counts the times the settings were read again after a write: a field then shows what is saved.
     property int configRev: 0
 
@@ -143,6 +145,13 @@ SettingsPage {
             page.write(noteKey, plan.changes > 0 ? "config-set-confirmed" : "config-set", [key, String(value)], null, "Saved.");
         }));
         return true;
+    }
+
+    function resetSetting(settingId) {
+        const was = Edit.defaultFor(page.config, settingId);
+        // Turning these on again can remove something, so they show what first.
+        if (was)
+            page.setConfig(was.key, was.value, was.key === "scrub_headers");
     }
 
     function pauseAll() {

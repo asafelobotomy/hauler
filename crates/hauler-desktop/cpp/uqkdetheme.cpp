@@ -1,4 +1,4 @@
-// uq-theme 1.2.0 (see uqkdetheme.h)
+// uq-theme 1.3.0 (see uqkdetheme.h)
 #include "uqkdetheme.h"
 
 #include <QColor>

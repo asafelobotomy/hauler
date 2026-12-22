@@ -439,6 +439,6 @@ function parseConfig(result) {
     var o = envelope(result).output;
     if (!isObject(o) || !isObject(o.settings))
         return { ok: false, daemonDown: false, problem: "Hauler's answer wasn't what this page expects.", what: "Hauler's settings" };
-    return { ok: true, values: o.settings, schema: Array.isArray(o.schema) ? o.schema : [] };
+    return { ok: true, values: o.settings, defaults: isObject(o.defaults) ? o.defaults : {}, schema: Array.isArray(o.schema) ? o.schema : [] };
 }
 

@@ -8,7 +8,9 @@ use std::time::Duration;
 
 use cxx_qt::{CxxQtThread, CxxQtType, Threading};
 use cxx_qt_lib::QString;
-use hauler_ipc::{AddParams, Client, ClientError, Event, Events, SettingsPatch, TaskId};
+use hauler_ipc::{
+    AddParams, Client, ClientError, Event, Events, Settings, SettingsPatch, TaskId, default_download_dir,
+};
 use tokio::sync::mpsc;
 
 use crate::daemon::spawn_daemon;
@@ -64,6 +66,12 @@ pub mod qobject {
         /// `patch_json` is a `SettingsPatch` object.
         #[qinvokable]
         fn save_settings(self: &Backend, patch_json: &QString);
+        /// The `Settings` a new Hauler starts with, for marking the ones that were changed.
+        #[qinvokable]
+        fn default_settings(self: &Backend) -> QString;
+        /// Whether uQ marks changed settings (its one switch for every app); on without uQ.
+        #[qinvokable]
+        fn highlight_changed(self: &Backend) -> bool;
         /// Answered by `segments`.
         #[qinvokable]
         fn request_segments(self: &Backend, id: i64);
@@ -220,6 +228,15 @@ impl Backend {
 
     fn resume_all(&self) {
         self.send(Command::ResumeAll);
+    }
+
+    fn default_settings(&self) -> QString {
+        json(&Settings::defaults(&default_download_dir()))
+    }
+
+    fn highlight_changed(&self) -> bool {
+        let tokens = crate::uq_theme::load(crate::uq_theme::tokens_path("HAULER_UQ_TOKENS").as_deref());
+        tokens["highlightChanged"] != false
     }
 
     fn save_settings(&self, patch_json: &QString) {
