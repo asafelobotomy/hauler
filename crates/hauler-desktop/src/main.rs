@@ -7,6 +7,10 @@ mod backend;
 mod daemon;
 mod single;
 mod tray;
+// uQ's uq-theme kit, unchanged; only its loading is used here (cpp/uqkdetheme.* wears the theme).
+#[allow(dead_code)]
+#[rustfmt::skip]
+mod uq_theme;
 
 const HELP: &str = "Usage: hauler-desktop [--minimized] [LINK]...
 

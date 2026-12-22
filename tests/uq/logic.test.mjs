@@ -386,3 +386,21 @@ test("scanning: scan-one takes only an id, and the page has the buttons and the 
   assert.match(logic.scanStartedLine(ok({ ok: true, started: [1, 2], refused: [] })), /Asked oysterAV to scan 2 downloads/);
   assert.match(logic.scanStartedLine(ok({ ok: true, started: [], refused: [] })), /Nothing to scan/);
 });
+
+test("changedRows: what isn't at its default, by row, with the default as the page words it", () => {
+  const read = (changes) => {
+    const doc = fixture("config.json");
+    return logic.parseConfig(ok({ ...doc, settings: { ...doc.defaults, ...changes } }));
+  };
+  assert.deepEqual(plain(logic.changedRows(read({}))), {});
+  const changed = read({ max_active: 5, global_limit: 2097152, categories: false, https_only: true, history_days: 30, min_free: 1073741824, handoff_browser: "ask", when_done: "suspend", download_dir: "/data" });
+  assert.deepEqual(plain(logic.changedRows(changed)), {
+    max_active: "3", global_limit: "0", categories: "On", "https-only": "Off", retention: "For ever", reserve: "Off",
+    handoff_browser: "In the background", when_done: "Nothing", folder: "/home/user/Downloads",
+  });
+  assert.deepEqual(plain(logic.defaultFor(changed, "folder")), { key: "download_dir", value: "/home/user/Downloads" });
+  assert.deepEqual(plain(logic.defaultFor(changed, "when_done")), { key: "when_done", value: "none" });
+  assert.equal(logic.defaultFor(changed, "space"), null);
+  assert.deepEqual(plain(logic.changedRows(null)), {});
+  assert.deepEqual(plain(logic.changedRows(logic.parseConfig(ok({ ok: true, settings: { max_active: 9 } })))), {}, "a Hauler that doesn't tell its defaults marks nothing");
+});

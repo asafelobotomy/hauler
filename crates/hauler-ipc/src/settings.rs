@@ -1,5 +1,7 @@
 //! The daemon's settings, and the hand-off modes other apps' downloads follow.
 
+use std::path::{Path, PathBuf};
+
 use serde::{Deserialize, Serialize};
 
 /// What happens when another app, the browser or the package manager hands hauler a download.
@@ -115,6 +117,31 @@ pub fn parse_quiet_hours(s: &str) -> Option<(u32, u32)> {
 }
 
 impl Settings {
+    /// What a new Hauler starts with, saving to `download_dir`.
+    pub fn defaults(download_dir: &Path) -> Self {
+        Self {
+            max_active: 3,
+            connections: 8,
+            global_limit: 0,
+            download_dir: download_dir.to_string_lossy().into_owned(),
+            pause_on_metered: true,
+            history_days: 0,
+            scrub_headers: true,
+            https_only: false,
+            min_free: 0,
+            scan_downloads: false,
+            handoff_apps: Handoff::Headless,
+            handoff_browser: Handoff::Headless,
+            handoff_system: Handoff::Off,
+            proxy: String::new(),
+            categories: true,
+            quiet_hours: String::new(),
+            quiet_limit: 0,
+            extract: false,
+            when_done: String::new(),
+        }
+    }
+
     /// The mode for downloads from `source`: `browser`, the package tools, or any other app.
     pub fn handoff_for(&self, source: &str) -> Handoff {
         match source {
@@ -168,4 +195,25 @@ mod tests {
             assert_eq!(parse_quiet_hours(bad), None, "{bad}");
         }
     }
+}
+
+/// `XDG_DOWNLOAD_DIR` from `user-dirs.dirs`, else `~/Downloads`.
+pub fn default_download_dir() -> PathBuf {
+    let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| "/".into());
+    xdg_dir("DOWNLOAD").unwrap_or_else(|| home.join("Downloads"))
+}
+
+/// `XDG_<key>_DIR` from `user-dirs.dirs`; none when unset, relative, or the home folder itself
+/// (how xdg-user-dirs marks a folder that was turned off).
+pub fn xdg_dir(key: &str) -> Option<PathBuf> {
+    let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| "/".into());
+    let config = std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from).unwrap_or_else(|| home.join(".config"));
+    let text = std::fs::read_to_string(config.join("user-dirs.dirs")).ok()?;
+    let prefix = format!("XDG_{key}_DIR=");
+    let v = text.lines().find_map(|l| l.strip_prefix(&prefix))?.trim().trim_matches('"');
+    let path = match v.strip_prefix("$HOME") {
+        Some(rest) => home.join(rest.trim_start_matches('/')),
+        None => PathBuf::from(v),
+    };
+    (path.is_absolute() && path != home).then_some(path)
 }

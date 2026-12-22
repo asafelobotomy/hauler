@@ -14,6 +14,8 @@ ColumnLayout {
     /// {key, label, icon, kind, min, max, help} from Logic.PREFS; a text row also has pattern and hint.
     property var def
     property string settingId: ""
+    /// The name Settings knows the row by when it marks a changed setting.
+    readonly property string changedKey: row.def.key
     readonly property var saved: row.host ? row.host.setting(row.def.key) : undefined
     readonly property string shown: row.saved === undefined ? "" : Edit.prefText(row.def, row.saved)
     readonly property int rev: row.host ? row.host.configRev : 0

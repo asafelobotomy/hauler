@@ -15,7 +15,7 @@ mod settings;
 
 pub use client::{Client, ClientError, Events};
 pub use scan::{ScanReport, ScanState};
-pub use settings::{Handoff, Settings, SettingsPatch, is_source, parse_quiet_hours};
+pub use settings::{Handoff, Settings, SettingsPatch, default_download_dir, is_source, parse_quiet_hours, xdg_dir};
 
 pub type TaskId = i64;
 

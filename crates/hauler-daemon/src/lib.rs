@@ -23,7 +23,8 @@ mod system;
 #[allow(dead_code)]
 #[rustfmt::skip] mod uq_handoff;
 
-pub use manager::{Manager, check_url, default_download_dir};
+pub use hauler_ipc::default_download_dir;
+pub use manager::{Manager, check_url};
 
 pub struct Config {
     pub socket: PathBuf,
