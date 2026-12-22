@@ -29,6 +29,9 @@
   <project_license>GPL-3.0-or-later</project_license>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.8.2" date="2026-12-21">
+      <description><p>The window opens faster: dialogs and row menus are built when you first open them.</p></description>
+    </release>
     <release version="0.8.1" date="2026-12-14">
       <description><p>The Menu key or Shift+F10 opens a download's menu, as a right-click does, so the keyboard alone and a controller through uQ reach every action.</p></description>
     </release>
