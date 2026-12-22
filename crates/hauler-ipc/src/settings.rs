@@ -183,20 +183,6 @@ pub struct SettingsPatch {
     pub when_done: Option<String>,
 }
 
-#[cfg(test)]
-mod tests {
-    use super::parse_quiet_hours;
-
-    #[test]
-    fn quiet_hours_parse() {
-        assert_eq!(parse_quiet_hours("23:00-07:30"), Some((23 * 60, 7 * 60 + 30)));
-        assert_eq!(parse_quiet_hours(" 09:00 - 17:00 "), Some((9 * 60, 17 * 60)));
-        for bad in ["", "23:00", "24:00-01:00", "7:00-08:00", "08:00-08:00", "08:60-09:00", "a-b"] {
-            assert_eq!(parse_quiet_hours(bad), None, "{bad}");
-        }
-    }
-}
-
 /// `XDG_DOWNLOAD_DIR` from `user-dirs.dirs`, else `~/Downloads`.
 pub fn default_download_dir() -> PathBuf {
     let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| "/".into());
@@ -216,4 +202,18 @@ pub fn xdg_dir(key: &str) -> Option<PathBuf> {
         None => PathBuf::from(v),
     };
     (path.is_absolute() && path != home).then_some(path)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_quiet_hours;
+
+    #[test]
+    fn quiet_hours_parse() {
+        assert_eq!(parse_quiet_hours("23:00-07:30"), Some((23 * 60, 7 * 60 + 30)));
+        assert_eq!(parse_quiet_hours(" 09:00 - 17:00 "), Some((9 * 60, 17 * 60)));
+        for bad in ["", "23:00", "24:00-01:00", "7:00-08:00", "08:00-08:00", "08:60-09:00", "a-b"] {
+            assert_eq!(parse_quiet_hours(bad), None, "{bad}");
+        }
+    }
 }

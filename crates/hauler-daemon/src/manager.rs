@@ -5,12 +5,12 @@
 //! through [`Manager::on_prepared`] and [`Manager::on_finished`].
 
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use hauler_engine::{self as engine, CancellationToken, Limiter, Progress};
-use hauler_ipc::{Event, Handoff, NetworkState, RpcError, ScanState, Settings, TaskId, TaskInfo, TaskState};
+use hauler_ipc::{Event, NetworkState, RpcError, ScanState, Settings, TaskId, TaskInfo, TaskState};
 use tokio::sync::{Notify, broadcast, watch};
 use tokio::task::JoinHandle;
 use tokio::time::Instant;
