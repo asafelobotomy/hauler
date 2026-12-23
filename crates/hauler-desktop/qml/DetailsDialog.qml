@@ -31,7 +31,8 @@ Kirigami.Dialog {
     }
 
     parent: QQC2.Overlay.overlay
-    title: task ? (task.fileName || qsTr("Download")) : ""
+    // "<" + U+2060: this control would take text that looks like HTML as HTML.
+    title: task ? (task.fileName || qsTr("Download")).replace(/</g, "<\u2060") : ""
     preferredWidth: Kirigami.Units.gridUnit * 36
     // Leave room for the open animation, which slides the dialog down by
     // two grid units: a dialog that fills the window gets pushed back by the

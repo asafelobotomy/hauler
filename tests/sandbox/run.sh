@@ -7,7 +7,7 @@
 #   - key stores can't be read; settings, units and D-Bus services can't be written;
 #   - the session helper, outside, owns org.hauler.Hauler1 and has the finished file scanned;
 #   - asking the bus for that name starts both;
-#   - after a crash of haulerd both are back, and stopping one stops the other.
+#   - after a crash of haulerd both are back, and stopping one stops the other, without a failure.
 # Needs: systemd --user with a session bus, python3, and haulerd and hauler in $BINDIR.
 #   BINDIR=$PWD/target/debug sh tests/sandbox/run.sh
 set -eu
@@ -110,6 +110,7 @@ until_ok "both are back after haulerd crashed" back
 systemctl --user stop hauler.socket hauler.service
 gone() { ! systemctl --user is-active --quiet hauler-session; }
 until_ok "the session helper stops with haulerd" gone
+! systemctl --user is-failed --quiet hauler-session || fail "the session helper counts as failed after a normal stop"
 
 # The bus starts everything when someone asks for the name (uQ's Downloads widget).
 sed "s|/usr/bin|$bin|" "$here/../../uq/dbus/org.hauler.Hauler1.service" \
