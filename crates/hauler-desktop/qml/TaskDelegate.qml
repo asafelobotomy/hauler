@@ -379,7 +379,8 @@ QQC2.ItemDelegate {
 
             parent: QQC2.Overlay.overlay
             title: qsTr("Remove Download?")
-            subtitle: row.displayName
+            // "<" + U+2060: this control would take text that looks like HTML as HTML.
+            subtitle: row.displayName.replace(/</g, "<\u2060")
             standardButtons: QQC2.Dialog.Cancel
             customFooterActions: Kirigami.Action {
                 icon.name: "edit-delete"

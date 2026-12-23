@@ -23,7 +23,7 @@ Kirigami.PromptDialog {
     }
 
     title: qsTr("Log In")
-    subtitle: qsTr("%1 asks for a user name and password.").arg(dialog.host)
+    subtitle: qsTr("%1 asks for a user name and password.").arg(dialog.host.replace(/</g, "<\u2060"))
     standardButtons: Kirigami.Dialog.Ok | Kirigami.Dialog.Cancel
     onOpened: user.forceActiveFocus()
     onAccepted: dialog.backend.login(dialog.taskId, user.text, password.text, remember.checked)

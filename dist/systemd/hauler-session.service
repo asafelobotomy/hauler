@@ -7,7 +7,8 @@
 Description=hauler in the desktop session
 Documentation=https://github.com/asafelobotomy/hauler
 Requires=hauler.socket
-After=hauler.socket
+# After hauler.service also means stopped before it: left behind, it would count as failed.
+After=hauler.socket hauler.service
 PartOf=hauler.service
 
 [Service]
