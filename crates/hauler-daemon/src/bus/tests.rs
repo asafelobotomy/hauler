@@ -4,7 +4,7 @@ use std::collections::HashMap;
 
 use hauler_ipc::{TaskInfo, TaskState};
 
-use super::hauler1::{QUEUE_MAX, queue_order};
+use super::hauler1::{QUEUE_MAX, RECENT_MAX, queue_order, recent};
 use super::provider::{LauncherProvider, MAX_ID_BYTES, offer};
 use super::{Totals, aggregate, newly_finished};
 use crate::manager::Manager;
@@ -119,6 +119,25 @@ fn the_queue_lists_unfinished_downloads_in_order() {
     assert_eq!(ids, [4, 7, 5, 3, 2, 6]);
     let many: Vec<_> = (0..200).map(|i| task(i, TaskState::Queued, 0, None)).collect();
     assert_eq!(queue_order(many).len(), QUEUE_MAX);
+}
+
+#[test]
+fn recent_lists_the_last_completed_downloads_newest_first() {
+    let at = |id, state, finished| TaskInfo { finished_at: finished, ..task(id, state, 1, Some(1)) };
+    let mut tasks = vec![
+        at(1, TaskState::Completed, Some(900)),
+        at(2, TaskState::Running, None),
+        at(3, TaskState::Failed, Some(990)),
+        at(4, TaskState::Completed, Some(100)),
+        // Another program's download, with a negative id.
+        at(-1, TaskState::Completed, Some(950)),
+    ];
+    let ids = |t: Vec<TaskInfo>| recent(t).iter().map(|t| t.id).collect::<Vec<_>>();
+    assert_eq!(ids(tasks.clone()), [-1, 1, 4]);
+    tasks.extend((10..20).map(|i| at(i, TaskState::Completed, Some(1000 + i))));
+    let last = ids(tasks);
+    assert_eq!(last.len(), RECENT_MAX);
+    assert_eq!(last, [19, 18, 17, 16, 15]);
 }
 
 #[test]

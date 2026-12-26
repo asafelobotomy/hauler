@@ -33,6 +33,7 @@ trait Hauler1 {
     fn resume_all(&self) -> zbus::Result<()>;
     fn add(&self, url: &str) -> zbus::Result<()>;
     fn queue(&self) -> zbus::Result<HashMap<String, OwnedVariant>>;
+    fn recent(&self) -> zbus::Result<HashMap<String, OwnedVariant>>;
     #[zbus(property)]
     fn active_count(&self) -> zbus::Result<u32>;
     #[zbus(property)]
@@ -185,6 +186,7 @@ async fn status_interface_and_provider_on_a_private_bus() {
     assert_eq!(hauler.bytes_done().await.unwrap(), 0);
     assert_eq!(hauler.bytes_total().await.unwrap(), 0);
     assert!(hauler.queue().await.unwrap().is_empty());
+    assert!(hauler.recent().await.unwrap().is_empty());
 
     // Add checks the URL as the CLI's `add` does.
     for bad in ["ftp://example.com/a.iso", "not a url", ""] {
@@ -243,6 +245,15 @@ async fn status_interface_and_provider_on_a_private_bus() {
     names.sort();
     assert_eq!(names.len(), 2);
     assert!(names.contains(&"two.bin".to_string()), "{names:?}");
+
+    // The newest is first among the recent ones.
+    let recent = hauler.recent().await.unwrap();
+    assert_eq!(recent.len(), 2);
+    let entry: HashMap<String, OwnedVariant> = recent["001"].try_clone().unwrap().try_into().unwrap();
+    assert!(names.contains(&String::try_from(entry["name"].try_clone().unwrap()).unwrap()));
+    assert!(u64::try_from(&*entry["size"]).unwrap() > 0);
+    assert!(i64::try_from(&*entry["finished"]).unwrap() > 0);
+    assert!(!bool::try_from(&*entry["harmful"]).unwrap());
 
     // Settled: the last change sent says nothing is left.
     eventually("idle properties", async || {

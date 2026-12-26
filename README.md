@@ -223,7 +223,7 @@ While `haulerd` runs it owns `org.hauler.Hauler1` on the session bus, for deskto
 
 - **`/org/hauler/Hauler1`, interface `org.hauler.Hauler1`.**
   - Properties `ActiveCount u` (running), `QueuedCount u` (queued or held for the network), `BytesDone t` and `BytesTotal t`, over the downloads that are running, queued or held. `BytesTotal` is 0 while any of their sizes is unknown. `PropertiesChanged` goes out at most once a second, with only what changed.
-  - Methods `PauseAll()`, `ResumeAll()`, `Add(s url)` and `Queue() → a{sv}`. `Add` checks the URL exactly as `hauler add` does and answers `InvalidArgs` for anything but an http or https URL. `Queue` returns up to 50 unfinished downloads keyed `"000"`, `"001"`… in queue order, each an `a{sv}` of `id`, `name`, `state`, `received`, `size` (0 when unknown) and `speed`.
+  - Methods `PauseAll()`, `ResumeAll()`, `Add(s url)`, `Queue() → a{sv}` and `Recent() → a{sv}`. `Add` checks the URL exactly as `hauler add` does and answers `InvalidArgs` for anything but an http or https URL. `Queue` returns up to 50 unfinished downloads keyed `"000"`, `"001"`… in queue order, each an `a{sv}` of `id`, `name`, `state`, `received`, `size` (0 when unknown) and `speed`. `Recent` returns the last five completed downloads the same way, newest first, each with `id`, `name`, `size`, `finished` (Unix seconds) and `harmful` (oysterAV found a threat).
   - Signal `Finished(s id, s name, b ok)` when a download completes (`ok`) or fails, and `Changed(s what)` when settings are saved (`"settings"`) or a download leaves the list (`"history"`).
 - **`/org/uq/Launcher1`, interface `org.uq.Launcher1.Provider`.** A launcher query that is a whole http or https URL gets one row, "Download with hauler"; choosing it queues the URL.
 

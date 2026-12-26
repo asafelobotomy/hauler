@@ -1,6 +1,7 @@
 // hauler's downloads widget for uQ's bar (docs/integrating.md in the uQ repository).
 // The icon: a download arrow, with a progress ring around it while anything downloads (a
-// spinning arc while the total size is unknown). Clicking it opens the queue.
+// spinning arc while the total size is unknown). Clicking it opens what downloads now and the
+// last files that finished.
 // Every string goes through ctx.UqText as plain text. Everything else goes through ctx.dbus,
 // which reaches only what widget.toml lists on org.hauler.Hauler1.
 import QtQuick
@@ -15,8 +16,14 @@ Item {
     property real bytesTotal: 0
     // Unfinished downloads from Queue(), in order: [{id, name, state, received, size, speed}].
     property var queue: []
+    // The last completed downloads from Recent(), newest first: [{id, name, size, finished, harmful}].
+    property var recent: []
     property string problem: ""
+    // Unix seconds, kept current while the popup is open, for "5 min ago".
+    property real now: Date.now() / 1000
 
+    // The popup lists this many unfinished downloads; the rest are counted.
+    readonly property int queueShown: 5
     readonly property bool busy: active > 0 || queued > 0
     // 0-1, or -1 while the total size is unknown.
     readonly property real fraction: bytesTotal > 0 ? Math.min(1, bytesDone / bytesTotal) : -1
@@ -41,9 +48,21 @@ Item {
                 return;
             }
             widget.problem = "";
-            var map = r.value || {};
-            widget.queue = Object.keys(map).sort().map(function (k) { return map[k]; });
+            widget.queue = widget.entries(r.value);
         });
+    }
+
+    // A haulerd from before Recent() (updated but not restarted yet) answers an error: no list then.
+    function refreshRecent() {
+        ctx.dbus.call("Recent", [], function (r) {
+            widget.recent = r.error ? [] : widget.entries(r.value);
+        });
+    }
+
+    // The entries of a reply keyed "000", "001", …, in that order.
+    function entries(reply) {
+        var map = reply || {};
+        return Object.keys(map).sort().map(function (k) { return map[k]; });
     }
 
     function callAll(method) {
@@ -73,6 +92,29 @@ Item {
         return parts.join(" · ");
     }
 
+    function agoText(then) {
+        var s = Math.max(0, now - then);
+        if (s < 60)
+            return "just now";
+        if (s < 3600)
+            return Math.floor(s / 60) + " min ago";
+        if (s < 86400)
+            return Math.floor(s / 3600) + " h ago";
+        var days = Math.floor(s / 86400);
+        return days === 1 ? "1 day ago" : days + " days ago";
+    }
+
+    function recentLine(e) {
+        var parts = [];
+        if (Number(e.size) > 0)
+            parts.push(sizeText(e.size));
+        if (Number(e.finished) > 0)
+            parts.push(agoText(Number(e.finished)));
+        if (e.harmful === true)
+            parts.push("may be harmful");
+        return parts.join(" · ");
+    }
+
     Component.onCompleted: {
         ctx.dbus.get(function (r) {
             if (r.error)
@@ -84,6 +126,9 @@ Item {
         ctx.dbus.onSignal(function (member, args) {
             if (member === "Finished")
                 widget.refreshQueue();
+            // "history": a download left the list, or was scanned.
+            if (member === "Finished" || (member === "Changed" && args && args[0] === "history"))
+                widget.refreshRecent();
         });
     }
 
@@ -157,16 +202,38 @@ Item {
         anchors.fill: parent
         hoverEnabled: true
         onClicked: {
+            widget.now = Date.now() / 1000;
             widget.refreshQueue();
+            widget.refreshRecent();
             widget.ctx.openPopup();
         }
     }
 
-    // The queue, under the bar icon.
+    // A line of plain text, as wide as `width`.
+    component Line: Loader {
+        id: line
+        property var ctx
+        property string text
+        property color color: ctx ? ctx.Theme.text : "white"
+        property bool bold: false
+        property int elide: Text.ElideRight
+        sourceComponent: ctx ? ctx.UqText : null
+        onLoaded: {
+            item.width = Qt.binding(function () { return line.width; });
+            item.text = Qt.binding(function () { return line.text; });
+            item.color = Qt.binding(function () { return line.color; });
+            item.elide = Qt.binding(function () { return line.elide; });
+            item.font.bold = line.bold;
+        }
+    }
+
+    // What downloads now and the last files that finished, under the bar icon.
     property Component popup: Component {
         Item {
             id: pop
             property var ctx
+            readonly property color muted: ctx ? ctx.Theme.textMuted : "gray"
+            readonly property color error: ctx ? ctx.Theme.error : "red"
             implicitWidth: 300
             implicitHeight: column.implicitHeight + 16
 
@@ -174,7 +241,10 @@ Item {
                 interval: 1000
                 running: true
                 repeat: true
-                onTriggered: widget.refreshQueue()
+                onTriggered: {
+                    widget.now = Date.now() / 1000;
+                    widget.refreshQueue();
+                }
             }
 
             Column {
@@ -184,55 +254,45 @@ Item {
                 width: pop.width - 16
                 spacing: 6
 
-                Loader {
+                Line {
+                    objectName: "summary"
+                    ctx: pop.ctx
                     width: column.width
-                    sourceComponent: pop.ctx ? pop.ctx.UqText : null
-                    onLoaded: {
-                        item.width = Qt.binding(function () { return column.width; });
-                        item.font.bold = true;
-                        item.text = Qt.binding(function () {
-                            if (!widget.busy)
-                                return "Downloads";
-                            var s = widget.active + " running";
-                            if (widget.queued > 0)
-                                s += ", " + widget.queued + " queued";
-                            if (widget.bytesTotal > 0)
-                                s += " · " + widget.sizeText(widget.bytesDone) + " of "
-                                    + widget.sizeText(widget.bytesTotal);
-                            return s;
-                        });
+                    bold: true
+                    text: {
+                        if (!widget.busy)
+                            return "Downloads";
+                        var s = widget.active + " running";
+                        if (widget.queued > 0)
+                            s += ", " + widget.queued + " queued";
+                        if (widget.bytesTotal > 0)
+                            s += " · " + widget.sizeText(widget.bytesDone) + " of " + widget.sizeText(widget.bytesTotal);
+                        return s;
                     }
                 }
-
-                Loader {
+                Line {
+                    objectName: "note"
+                    ctx: pop.ctx
                     width: column.width
-                    active: widget.queue.length === 0 || widget.problem !== ""
-                    visible: active
-                    sourceComponent: pop.ctx ? pop.ctx.UqText : null
-                    onLoaded: {
-                        item.width = Qt.binding(function () { return column.width; });
-                        item.color = Qt.binding(function () { return pop.ctx.Theme.textMuted; });
-                        item.text = Qt.binding(function () {
-                            return widget.problem !== "" ? widget.problem : "Nothing to download";
-                        });
-                    }
+                    visible: widget.queue.length === 0 || widget.problem !== ""
+                    color: pop.muted
+                    text: widget.problem !== "" ? widget.problem : "Nothing downloading"
                 }
 
                 Repeater {
-                    model: widget.queue
+                    model: widget.queue.slice(0, widget.queueShown)
                     delegate: Column {
                         id: row
                         required property var modelData
+                        objectName: "current"
                         width: column.width
                         spacing: 2
 
-                        Loader {
+                        Line {
+                            ctx: pop.ctx
                             width: row.width
-                            sourceComponent: pop.ctx ? pop.ctx.UqText : null
-                            onLoaded: {
-                                item.width = Qt.binding(function () { return row.width; });
-                                item.text = Qt.binding(function () { return String(row.modelData.name); });
-                            }
+                            elide: Text.ElideMiddle
+                            text: String(row.modelData.name)
                         }
                         Rectangle {
                             width: row.width
@@ -244,21 +304,25 @@ Item {
                                 width: size > 0 ? parent.width * Math.min(1, Number(row.modelData.received) / size) : 0
                                 height: parent.height
                                 radius: parent.radius
-                                color: pop.ctx ? (row.modelData.state === "failed" ? pop.ctx.Theme.error
-                                                                                     : pop.ctx.Theme.accent)
-                                               : "white"
+                                color: row.modelData.state === "failed" ? pop.error
+                                    : pop.ctx ? pop.ctx.Theme.accent : "white"
                             }
                         }
-                        Loader {
+                        Line {
+                            ctx: pop.ctx
                             width: row.width
-                            sourceComponent: pop.ctx ? pop.ctx.UqText : null
-                            onLoaded: {
-                                item.width = Qt.binding(function () { return row.width; });
-                                item.color = Qt.binding(function () { return pop.ctx.Theme.textMuted; });
-                                item.text = Qt.binding(function () { return widget.entryLine(row.modelData); });
-                            }
+                            color: pop.muted
+                            text: widget.entryLine(row.modelData)
                         }
                     }
+                }
+                Line {
+                    objectName: "more"
+                    ctx: pop.ctx
+                    width: column.width
+                    visible: widget.queue.length > widget.queueShown
+                    color: pop.muted
+                    text: "and " + (widget.queue.length - widget.queueShown) + " more"
                 }
 
                 Row {
@@ -270,6 +334,7 @@ Item {
                         ]
                         delegate: Rectangle {
                             id: button
+                            objectName: "button"
                             required property var modelData
                             width: caption.width + 16
                             height: 24
@@ -289,6 +354,43 @@ Item {
                                 hoverEnabled: true
                                 onClicked: widget.callAll(button.modelData.method)
                             }
+                        }
+                    }
+                }
+
+                Rectangle {
+                    width: column.width
+                    height: 1
+                    visible: widget.recent.length > 0
+                    color: pop.ctx ? pop.ctx.Theme.overlay : "gray"
+                }
+                Line {
+                    objectName: "recent-title"
+                    ctx: pop.ctx
+                    width: column.width
+                    visible: widget.recent.length > 0
+                    bold: true
+                    text: "Last downloaded"
+                }
+                Repeater {
+                    model: widget.recent
+                    delegate: Column {
+                        id: done
+                        required property var modelData
+                        objectName: "recent"
+                        width: column.width
+
+                        Line {
+                            ctx: pop.ctx
+                            width: done.width
+                            elide: Text.ElideMiddle
+                            text: String(done.modelData.name)
+                        }
+                        Line {
+                            ctx: pop.ctx
+                            width: done.width
+                            color: done.modelData.harmful === true ? pop.error : pop.muted
+                            text: widget.recentLine(done.modelData)
                         }
                     }
                 }
