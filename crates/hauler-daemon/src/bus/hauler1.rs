@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use hauler_ipc::{AddParams, RpcError, TaskInfo, TaskState};
+use hauler_ipc::{AddParams, RpcError, ScanState, TaskInfo, TaskState};
 use zbus::object_server::SignalEmitter;
 use zbus::{OwnedVariant, Variant};
 
@@ -12,6 +12,8 @@ use crate::session::Mirror;
 
 /// At most this many entries come back from `Queue`.
 pub const QUEUE_MAX: usize = 50;
+/// `Recent` returns this many.
+pub const RECENT_MAX: usize = 5;
 
 pub struct Hauler1 {
     mirror: Arc<Mirror>,
@@ -49,10 +51,37 @@ pub fn queue_order(mut tasks: Vec<TaskInfo>) -> Vec<TaskInfo> {
     tasks
 }
 
+/// The last completed downloads, newest first.
+pub fn recent(mut tasks: Vec<TaskInfo>) -> Vec<TaskInfo> {
+    tasks.retain(|t| t.state == TaskState::Completed);
+    tasks.sort_by_key(|t| std::cmp::Reverse((t.finished_at, t.id)));
+    tasks.truncate(RECENT_MAX);
+    tasks
+}
+
+fn name(t: &TaskInfo) -> String {
+    t.name.clone().unwrap_or_else(|| t.url.clone())
+}
+
+/// Entries keyed by their position, so the keys sort in the list's order.
+fn keyed(tasks: &[TaskInfo], entry: fn(&TaskInfo) -> OwnedVariant) -> HashMap<String, OwnedVariant> {
+    tasks.iter().enumerate().map(|(i, t)| (format!("{i:03}"), entry(t))).collect()
+}
+
+fn recent_entry(t: &TaskInfo) -> OwnedVariant {
+    let mut m: HashMap<&str, Variant<'_>> = HashMap::new();
+    m.insert("id", Variant::from(t.id.to_string()));
+    m.insert("name", Variant::from(name(t)));
+    m.insert("size", Variant::from(t.size.unwrap_or(t.received)));
+    m.insert("finished", Variant::from(t.finished_at.unwrap_or(0)));
+    m.insert("harmful", Variant::from(t.scan.as_ref().is_some_and(|r| r.state == ScanState::Threat)));
+    OwnedVariant::try_from(Variant::from(m)).expect("a{sv} converts")
+}
+
 fn entry(t: &TaskInfo) -> OwnedVariant {
     let mut m: HashMap<&str, Variant<'_>> = HashMap::new();
     m.insert("id", Variant::from(t.id.to_string()));
-    m.insert("name", Variant::from(t.name.clone().unwrap_or_else(|| t.url.clone())));
+    m.insert("name", Variant::from(name(t)));
     m.insert("state", Variant::from(t.state.as_str()));
     m.insert("received", Variant::from(t.received));
     m.insert("size", Variant::from(t.size.unwrap_or(0)));
@@ -108,7 +137,14 @@ impl Hauler1 {
     /// (s), `name` (s), `state` (s), `received` (t), `size` (t, 0 when
     /// unknown) and `speed` (t, bytes per second).
     fn queue(&self) -> HashMap<String, OwnedVariant> {
-        queue_order(self.mirror.list()).iter().enumerate().map(|(i, t)| (format!("{i:03}"), entry(t))).collect()
+        keyed(&queue_order(self.mirror.list()), entry)
+    }
+
+    /// The last five completed downloads, newest first, keyed as in `Queue`. Each is an a{sv} with
+    /// `id` (s), `name` (s), `size` (t), `finished` (x, Unix seconds) and `harmful` (b, oysterAV
+    /// found a threat in it).
+    fn recent(&self) -> HashMap<String, OwnedVariant> {
+        keyed(&recent(self.mirror.list()), recent_entry)
     }
 
     /// Something a settings page shows changed outside the queue's numbers:

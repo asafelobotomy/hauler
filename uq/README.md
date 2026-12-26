@@ -5,7 +5,7 @@ installs it unconditionally; without uQ nothing reads it.
 
 | File | Installed to | What it does |
 | --- | --- | --- |
-| `widgets/hauler/widget.toml`, `Widget.qml` | `/usr/share/uq/shell/widgets/hauler/` | A Downloads icon in the bar: a progress ring while anything downloads, and a popup with the queue, Pause all and Resume all |
+| `widgets/hauler/widget.toml`, `Widget.qml` | `/usr/share/uq/shell/widgets/hauler/` | A Downloads icon in the bar: a progress ring while anything downloads, and a popup with what downloads now, Pause all and Resume all, and the last five files that finished |
 | `pages/hauler/` | `/usr/share/uq/settings/pages/hauler/` | **Downloads** under Apps in Settings: the live queue, the history of finished downloads, the download folder and disk space, what Hauler refuses and keeps for safety, and its settings. See below |
 | `launcher/hauler.provider` | `/usr/share/uq/launcher/` | A URL typed or pasted into look=see>do_ offers "Download with hauler" |
 | `dbus/org.hauler.Hauler1.service` | `/usr/share/dbus-1/services/` | Lets the session bus start `haulerd`, through systemd's `hauler-session.service` |
@@ -43,9 +43,8 @@ that `crates/hauler-cli/tests/uq_page.rs` checks against `tests/uq/fixtures/`. T
 - `cargo test -p hauler-daemon --test dbus` runs the interface and the provider on a private
   bus: properties, `PauseAll`, `ResumeAll`, `Add` (and its URL check), `Queue`, `Finished`, the
   once-a-second limit on `PropertiesChanged`, and the provider's `Search` and `Activate`.
-- `Widget.qml` was loaded in `qmltestrunner` with a stand-in `ctx`: the ring follows the
-  properties, the popup lists the queue as plain text, and the buttons call `PauseAll` and
-  `ResumeAll`.
+- `tests/uq/tst_widget.qml` loads `Widget.qml` with a stand-in `ctx`: the popup lists the queue and
+  the last finished files as plain text, and the buttons call `PauseAll` and `ResumeAll`.
 
 By hand, with hauler running:
 

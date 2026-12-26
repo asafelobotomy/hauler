@@ -9,7 +9,7 @@
 //! - `/org/hauler/Hauler1`, interface `org.hauler.Hauler1` ([`Hauler1`]):
 //!   properties `ActiveCount u`, `QueuedCount u`, `BytesDone t`,
 //!   `BytesTotal t`; methods `PauseAll()`, `ResumeAll()`, `Add(s url)`,
-//!   `Queue() -> a{sv}`; signals `Finished(s id, s name, b ok)` and
+//!   `Queue() -> a{sv}`, `Recent() -> a{sv}`; signals `Finished(s id, s name, b ok)` and
 //!   `Changed(s what)` ("settings" or "history", also when a scan gives a verdict).
 //! - `/org/uq/Launcher1`, interface `org.uq.Launcher1.Provider`
 //!   ([`provider::LauncherProvider`]).
