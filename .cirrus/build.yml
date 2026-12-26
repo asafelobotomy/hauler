@@ -1,0 +1,77 @@
+# Checks for a CirrusUX server that keeps this repository (CirrusUX docs/BUILDS.md).
+# Written from .github/workflows/ci.yml: each job there is a step here, run one
+# after another. Steps marked root install packages, so the server needs BUILD_ROOT=yes.
+#
+# Left out, because a build step can't do it or it has no counterpart:
+#  - sandbox: needs systemd, which a build step can't do; left out (run it by hand or keep it on GitHub)
+timeout: 60m   # the jobs' own limits add up to more; raise BUILD_MAX_MINUTES on the server to go higher
+cache: true
+git: true
+steps:
+  # Format
+  - name: fmt
+    image: rust:1
+    root: true
+    env:
+      CARGO_TERM_COLOR: always
+      CARGO_HOME: /cache/cargo
+      RUSTUP_HOME: /usr/local/rustup
+    commands:
+      - export PATH="/usr/local/cargo/bin:$CARGO_HOME/bin:$PATH"
+      - |
+        rustup toolchain install stable --profile minimal --component rustfmt
+        rustup default stable
+      - cargo fmt --all --check
+      - scripts/check-loc.sh
+      - scripts/check-uq-nav.sh
+  # Clippy and tests (Arch, Qt 6, Kirigami)
+  - name: test
+    image: archlinux:latest
+    root: true
+    env:
+      CARGO_TERM_COLOR: always
+      CARGO_HOME: /cache/cargo
+    commands:
+      - |
+        # Install build dependencies
+        pacman -Syu --noconfirm --needed base-devel git rust dbus python xorg-server-xvfb \
+          qt6-base qt6-declarative kirigami kitemmodels qqc2-desktop-style
+      - cargo clippy --workspace --all-targets --locked -- -D warnings
+      - scripts/check-uq-native.sh
+      - cargo test --workspace --locked
+      - |
+        # Opens fast, rests, quits
+        cargo build --locked -p hauler-daemon -p hauler-desktop
+        PATH="$PWD/target/debug:$PATH" python3 scripts/check-uq-speed.py -- target/debug/hauler-desktop
+  # Dependency advisories
+  - name: deny
+    image: rust:1
+    env:
+      CARGO_TERM_COLOR: always
+      CARGO_HOME: /cache/cargo
+      RUSTUP_HOME: /usr/local/rustup
+    commands:
+      - export PATH="/usr/local/cargo/bin:$CARGO_HOME/bin:$PATH"
+      - |
+        # cargo-deny
+        cargo install --locked cargo-deny --root /cache/tools
+        /cache/tools/bin/cargo-deny check advisories
+  # uQ Settings page (uQ's shared app-page-check workflow, written out)
+  - name: uq-page
+    image: archlinux:latest
+    root: true
+    env:
+      UQ_TAG: v0.3.85
+      CARGO_HOME: /cache/cargo
+    commands:
+      - pacman -Syu --noconfirm --needed base-devel git rust nodejs libxkbcommon qt6-declarative
+      - node --test 'tests/uq/*.test.mjs'
+      - |
+        QML_XHR_ALLOW_FILE_READ=1 QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qmltestrunner -import tests/uq/stub -input tests/uq
+      - |
+        # uqctl of that uQ release, built once and kept in the cache
+        [ -x "/cache/uq-$UQ_TAG/bin/uqctl" ] || cargo install --locked --git https://github.com/asafelobotomy/uq --tag "$UQ_TAG" uqctl --root "/cache/uq-$UQ_TAG"
+      - |
+        out=$("/cache/uq-$UQ_TAG/bin/uqctl" integrations check --no-programs uq/)
+        echo "$out"
+        case "$out" in ok:*) ;; *) echo "uqctl did not say ok"; exit 1 ;; esac
