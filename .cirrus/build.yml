@@ -3,7 +3,7 @@
 # after another. Steps marked root install packages, so the server needs BUILD_ROOT=yes.
 #
 # Left out, because a build step can't do it or it has no counterpart:
-#  - sandbox: needs systemd, which a build step can't do; left out (run it by hand or keep it on GitHub)
+#  - sandbox: needs systemd, so it is in .cirrus/sandbox.yml, in a container of its own with systemd
 timeout: 60m   # the jobs' own limits add up to more; raise BUILD_MAX_MINUTES on the server to go higher
 cache: true
 git: true

@@ -1,0 +1,49 @@
+# The systemd sandbox test, for a CirrusUX server that keeps this repository (CirrusUX
+# docs/BUILDS.md, "Tests that need systemd"). Written from the `sandbox` job of
+# .github/workflows/ci.yml: the systemd units with their sandbox, as
+# they ship, under a real user manager (tests/sandbox/run.sh).
+#
+# A build step has no systemd, so the step starts a container of its own with systemd as its
+# first process and a user manager for a test user, and runs the test in that. It needs the
+# whole machine: it runs only if the server's owner adds this repository to BUILD_PRIVILEGED in
+# helper.env; read docs/BUILDS.md before doing that. Builds on pushes to main, or by hand.
+# Not run anywhere yet: check it once on your server.
+timeout: 30m
+cache: true
+branches:
+  - main
+steps:
+  - name: build
+    image: rust:1-trixie
+    env:
+      CARGO_HOME: /cache/cargo
+    commands:
+      # Built into the workspace, on the same Debian as the container the test runs in
+      - cargo build --locked -p hauler-daemon -p hauler-cli
+  - name: sandbox
+    image: docker:dind
+    privileged: true
+    commands:
+      - |
+        # A container runtime of this step's own
+        dockerd >/tmp/dockerd.log 2>&1 &
+        n=0; until docker info >/dev/null 2>&1; do n=$((n+1)); [ "$n" -lt 60 ] || { cat /tmp/dockerd.log; exit 1; }; sleep 1; done
+      - |
+        # An image with systemd, a user manager's bus, and what the test needs
+        printf '%s\n' 'FROM debian:13' \
+          'RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends systemd systemd-sysv dbus dbus-user-session ca-certificates python3 curl && useradd -m tester' \
+          > /tmp/Dockerfile
+        docker build -q -t with-systemd -f /tmp/Dockerfile /tmp
+      - |
+        # Start it, and wait for systemd and the test user's own manager
+        docker run -d --name sys --privileged --cgroupns=private --tmpfs /run --tmpfs /run/lock -v /workspace:/workspace with-systemd /sbin/init
+        n=0; until docker exec sys systemctl is-system-running 2>/dev/null | grep -Eq 'running|degraded'; do n=$((n+1)); [ "$n" -lt 60 ] || { docker logs sys; exit 1; }; sleep 1; done
+        docker exec sys chown -R tester /workspace
+        docker exec sys loginctl enable-linger tester
+        uid=$(docker exec sys id -u tester)
+        n=0; until docker exec sys test -S "/run/user/$uid/bus"; do n=$((n+1)); [ "$n" -lt 30 ] || { docker exec sys systemctl status "user@$uid" --no-pager; exit 1; }; sleep 1; done
+      - |
+        # The test, as that user, under their user manager
+        uid=$(docker exec sys id -u tester)
+        docker exec -u tester -w /workspace -e XDG_RUNTIME_DIR="/run/user/$uid" -e DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" \
+          sys env BINDIR=/workspace/target/debug sh tests/sandbox/run.sh
