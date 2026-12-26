@@ -29,6 +29,9 @@
   <project_license>GPL-3.0-or-later</project_license>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.8.8" date="2026-12-26">
+      <description><p>Updated D-Bus library.</p></description>
+    </release>
     <release version="0.8.7" date="2026-12-26">
       <description><p>Hauler's popup in uQ's bar shows what downloads now and the last five files that finished, with their size and when they were done.</p></description>
     </release>
