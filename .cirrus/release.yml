@@ -1,0 +1,106 @@
+# The release, for a CirrusUX server that keeps this repository (CirrusUX docs/BUILDS.md).
+# Written from .github/workflows/packages.yml. A tag v* builds it; when it passes, the server
+# publishes what it kept as a GitHub release of the tag, with its own token, so no step here
+# holds one. It needs Copies to GitHub turned on for this repository, and BUILD_ROOT=yes.
+# Copies must be "once all builds pass" or "whatever the builds say", so the tag reaches GitHub in time.
+# aur/ and aur-bin/ are kept for you to push to the AUR by hand; they are not release files.
+#
+# To check before relying on it:
+#  - release: downloaded an artifact into `dist`; here the files are where the earlier step left them
+#  - release: the commands that made the release with `gh` are gone, since the server publishes what is kept; anything else they did (a tag, a pull request, release notes) is gone with them
+tags:
+  - v*
+timeout: 60m   # the jobs' own limits add up to more; raise BUILD_MAX_MINUTES on the server to go higher
+cache: true
+git: true
+sources:
+  - repo: uq
+    path: deps/uq
+artifacts:
+  - dist
+  - aur
+  - aur-bin
+release:
+  title: "Hauler {version}"
+  files:
+    - dist
+steps:
+  # Version
+  - name: version
+    image: rust:1
+    env:
+      CARGO_TERM_COLOR: always
+      CARGO_HOME: /cache/cargo
+      RUSTUP_HOME: /usr/local/rustup
+    commands:
+      - |
+        # A step below takes the checksum of GitHub's own archive of the tag, so wait for the tag there
+        n=0; until curl -fsL -o /dev/null "https://github.com/asafelobotomy/hauler/archive/refs/tags/$CIRRUS_REF.tar.gz"; do n=$((n+1)); [ "$n" -lt 80 ] || { echo "the tag $CIRRUS_REF did not reach GitHub in 20 minutes: is Copies to GitHub on for this repository?"; exit 1; }; sleep 15; done
+      - export PATH="/usr/local/cargo/bin:$CARGO_HOME/bin:$PATH"
+      - |
+        bash -eo pipefail <<'CIRRUS_SH'
+        crate=$(cargo pkgid -p hauler-cli | sed 's/.*[#@]//')
+        if [[ refs/tags/$CIRRUS_REF == refs/tags/v* ]]; then
+          tag=${CIRRUS_REF#v}
+          [[ $tag == "$crate" ]] || { echo "::error::tag v$tag does not match crate version $crate"; exit 1; }
+          echo "version=$crate" >> /workspace/.cirrus-out
+        else
+          echo "version=$crate-${CIRRUS_COMMIT::7}" >> /workspace/.cirrus-out
+        fi
+        CIRRUS_SH
+  # Arch package
+  - name: arch
+    image: archlinux:latest
+    root: true
+    env:
+      CARGO_TERM_COLOR: always
+    commands:
+      - |
+        # Install build dependencies
+        pacman -Syu --noconfirm --needed base-devel git rust  qt6-base qt6-declarative kirigami kitemmodels qqc2-desktop-style hicolor-icon-theme
+        useradd -m builder
+      - |
+        # Build package
+        (
+        export VERSION="$(grep -m1 ^version= /workspace/.cirrus-out | cut -d= -f2-)"
+        chown -R builder .
+        # pkgver may not contain '-'.
+        sed -i "s/^pkgver=.*/pkgver=${VERSION//-/.}/" dist/arch/PKGBUILD
+        cd dist/arch
+        -u builder makepkg --noconfirm --nodeps
+        )
+      - pacman -Qlp dist/arch/hauler-*.pkg.tar.zst
+  # Publish release
+  - name: release
+    image: ubuntu:24.04
+    root: true
+    env:
+      CARGO_TERM_COLOR: always
+    commands:
+      - |
+        apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates gh
+      - |
+        # Checksums
+        (
+        cd dist && sha256sum * | tee SHA256SUMS
+        )
+  - name: aur
+    image: archlinux:base-devel
+    root: true
+    env:
+      CARGO_TERM_COLOR: always
+    commands:
+      - |
+        # Write the AUR files
+        (
+        export TAG="$CIRRUS_REF"
+        GITHUB_REPOSITORY=asafelobotomy/hauler scripts/aur-files.sh "$TAG"
+        )
+  # hauler-bin, the prebuilt AUR package (uQ's shared aur-bin workflow, as a script)
+  - name: bin
+    image: archlinux:base-devel
+    root: true
+    env:
+      GITHUB_REPOSITORY: asafelobotomy/hauler
+    commands:
+      - bash deps/uq/packaging/aur-bin/cirrus-bin.sh hauler "$CIRRUS_REF"
